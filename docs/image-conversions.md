@@ -111,6 +111,8 @@ The modes. An original smaller than the canvas is scaled up in every mode.
 |---|---|
 | `Id` | The job's id |
 | `Status` | Where the conversion stands, a `Maybe<ConversionJobStatus>` (below) |
+| `Position` | While the job is `Queued`: roughly how many conversions are ahead of it, 0 meaning it's next. It's an estimate, 1000 means 1000 or more, and it can be absent even while queued. A `Maybe<int>` |
+| `QueuedAt` | When the job joined the queue, in UTC. After a failed attempt that Occtoo retries, it's when the job rejoins the queue, about a minute after the failure |
 | `Image` | Once the job is `Completed`: a `ConvertedImage` with the download `Url`, its `ExpiresAt`, the `Filename`, the `ContentType` and the `Size` in bytes |
 | `Error` | Once the job is `Failed`: Occtoo's message saying why, such as an original it can't convert |
 
