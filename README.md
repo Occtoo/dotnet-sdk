@@ -123,8 +123,8 @@ var thumbnail = new ImageConversionParameters(
     ImageConversionMode.Fit, TargetSize: 400, AspectRatio: "1:1", ImageOutputFormat.Webp, Quality: 80);
 
 var job = await client.ImageConversions.Upload(AssetContent.FromFile("files/shoe.tif"), "shoe.tif")
-    .Bind(id => client.ImageConversions.Convert(id, thumbnail)
-        .Bind(jobId => client.ImageConversions.GetJob(id, jobId)));
+    .Bind(id => client.ImageConversions.Convert(id, thumbnail))
+    .Bind(jobId => client.ImageConversions.GetJob(jobId));
 
 // The job starts out Queued: read it every second or two until it's
 // Completed (job.Value.Image) or Failed (job.Value.Error).
@@ -271,7 +271,7 @@ Occtoo.
 |---|---|---|
 | `POST` | `/v1/image-conversions` | Sign a link to upload an image to convert |
 | `POST` | `/v1/image-conversions/{id}/convert` | Queue a conversion of the uploaded image and return its job |
-| `GET` | `/v1/image-conversions/{id}/jobs/{jobId}` | Read a conversion job: its status, and the temporary download link once it completed |
+| `GET` | `/v1/image-conversions/jobs/{jobId}` | Read a conversion job: its status, and the temporary download link once it completed |
 | `GET` `POST` | `/v1/conversion-presets` | List and create conversion presets |
 | `GET` `PUT` `DELETE` | `/v1/conversion-presets/{id}` | Read, replace, and delete a conversion preset |
 

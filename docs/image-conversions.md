@@ -7,8 +7,7 @@ var thumbnail = new ImageConversionParameters(
     ImageConversionMode.Fit, TargetSize: 400, AspectRatio: "1:1", ImageOutputFormat.Webp, Quality: 80);
 
 var queued = await client.ImageConversions.Upload(AssetContent.FromFile("files/shoe.tif"), "shoe.tif", cancellationToken)
-    .Bind(id => client.ImageConversions.Convert(id, thumbnail, cancellationToken)
-        .Map(jobId => (Id: id, JobId: jobId)));
+    .Bind(id => client.ImageConversions.Convert(id, thumbnail, cancellationToken));
 
 if (queued.IsFailure)
 {
@@ -20,7 +19,7 @@ while (true)
 {
     await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
 
-    var read = await client.ImageConversions.GetJob(queued.Value.Id, queued.Value.JobId, cancellationToken);
+    var read = await client.ImageConversions.GetJob(queued.Value, cancellationToken);
     if (read.IsFailure)
     {
         if (read.Error is TransientError)
@@ -105,7 +104,7 @@ The modes. An original smaller than the canvas is scaled up in every mode.
 
 ## Read the result
 
-`GetJob` takes the upload's id and the `ConversionJobId` that `Convert` returned, and returns a `ConversionJob`:
+`GetJob` takes the `ConversionJobId` that `Convert` returned, and returns a `ConversionJob`:
 
 | Field | What it holds |
 |---|---|
@@ -125,7 +124,7 @@ The statuses:
 
 Read the job every second or two until it's `Completed` or `Failed`. How long that takes depends on how much Occtoo is converting at the time. A failed conversion is still a successful read: `GetJob` succeeds with `Status` `Failed` and the message in `Error`. A failed `Result` means the read itself failed.
 
-Every read of a completed job returns a new download link that lasts an hour, so read the job again when a link has expired. A job stays readable for at least a day after it finishes. Once Occtoo no longer keeps the result, or for an id that isn't a job of this upload, `GetJob` fails with a `NotFoundError`.
+Every read of a completed job returns a new download link that lasts an hour, so read the job again when a link has expired. A job stays readable for at least a day after it finishes. Once Occtoo no longer keeps the result, or for an id that isn't a job, `GetJob` fails with a `NotFoundError`.
 
 `Status` is read like every enum in the SDK: a status this SDK version doesn't know reads as absent, as on [asset states](assets.md#reading-state-afterwards). `Image` and `Error` are still filled in when Occtoo sends them.
 
@@ -182,7 +181,7 @@ Reading presets needs `read:media`; creating, updating and deleting them needs `
 | A parameter breaks a rule | `ValidationError`, with `Failures` keyed `Parameters.TargetSize`, `Parameters.PaddingPercent`, `Parameters.Quality`, `Parameters.Mode` or `Parameters.OutputFormat` |
 | The original is 32 MiB or more, on `Convert`; or the filename is refused, on `Upload` | `ValidationError`, without `Failures` |
 | No original under the id: unknown, not uploaded yet, or already deleted; or, converting with a preset, no preset under its id. The error doesn't say which | `NotFoundError` |
-| On `GetJob`, the upload has no job under the id, or the job's result is no longer kept | `NotFoundError` |
+| On `GetJob`, there's no job under the id, or the job's result is no longer kept | `NotFoundError` |
 | The conversion failed, for example because the original isn't an image Occtoo can convert | No error: `GetJob` succeeds with `Status` `Failed` and Occtoo's message in `Error` |
 | The credential is refused, or lacks `write:media`, which `Upload`, `Convert` and `GetJob` need | `AuthenticationError`, `ForbiddenError` |
 | Occtoo failed | `ServerError` |

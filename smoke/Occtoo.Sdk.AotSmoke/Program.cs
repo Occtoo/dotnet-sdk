@@ -395,7 +395,7 @@ transport.Enqueue(HttpStatusCode.OK, """
     }
     """);
 
-var job = await client.ImageConversions.GetJob(uploaded.Value, queued.Value);
+var job = await client.ImageConversions.GetJob(queued.Value);
 Check("completed conversion job parsed with its status and converted image", job is
 {
     IsSuccess: true,

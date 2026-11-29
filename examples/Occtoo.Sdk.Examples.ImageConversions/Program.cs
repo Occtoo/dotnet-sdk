@@ -85,7 +85,7 @@ try
     {
         await Task.Delay(TimeSpan.FromSeconds(1), stopping.Token);
 
-        var read = await client.ImageConversions.GetJob(id, queued.Value, stopping.Token);
+        var read = await client.ImageConversions.GetJob(queued.Value, stopping.Token);
         if (read.IsFailure)
         {
             if (read.Error is TransientError)

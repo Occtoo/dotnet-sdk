@@ -6,9 +6,9 @@ namespace Occtoo.ImageConversions;
 /// <summary>
 /// The id of an uploaded original. <see cref="ImageConversionsClient.Upload"/>
 /// returns it.
-/// <see cref="ImageConversionsClient.Convert(ImageConversionId, ImageConversionParameters, CancellationToken)"/>,
-/// <see cref="ImageConversionsClient.Convert(ImageConversionId, ConversionPresetId, CancellationToken)"/>
-/// and <see cref="ImageConversionsClient.GetJob"/> take it.
+/// <see cref="ImageConversionsClient.Convert(ImageConversionId, ImageConversionParameters, CancellationToken)"/>
+/// and <see cref="ImageConversionsClient.Convert(ImageConversionId, ConversionPresetId, CancellationToken)"/>
+/// take it.
 /// </summary>
 [ValueObject<Guid>]
 public readonly partial struct ImageConversionId

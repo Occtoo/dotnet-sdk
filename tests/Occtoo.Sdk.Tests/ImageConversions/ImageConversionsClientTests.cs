@@ -270,16 +270,16 @@ public class ImageConversionsClientTests
     }
 
     [Fact]
-    public async Task GetJob_gets_the_job_under_its_conversion()
+    public async Task GetJob_gets_the_job_by_its_id()
     {
         using var api = new StubHandler().Respond(HttpStatusCode.OK, QueuedJobBody);
         using var client = Client(api);
 
-        await client.ImageConversions.GetJob(ConversionId, JobId, TestContext.Current.CancellationToken);
+        await client.ImageConversions.GetJob(JobId, TestContext.Current.CancellationToken);
 
         var request = api.Requests.Single();
         request.Method.ShouldBe(HttpMethod.Get);
-        request.RequestUri!.ToString().ShouldBe($"https://api.occtoo.com/v1/image-conversions/{Id}/jobs/{JobIdValue}");
+        request.RequestUri!.ToString().ShouldBe($"https://api.occtoo.com/v1/image-conversions/jobs/{JobIdValue}");
     }
 
     [Fact]
@@ -288,7 +288,7 @@ public class ImageConversionsClientTests
         using var api = new StubHandler().Respond(HttpStatusCode.OK, CompletedJobBody);
         using var client = Client(api);
 
-        var result = await client.ImageConversions.GetJob(ConversionId, JobId, TestContext.Current.CancellationToken);
+        var result = await client.ImageConversions.GetJob(JobId, TestContext.Current.CancellationToken);
 
         result.Value.ShouldBe(new ConversionJob(
             JobId,
@@ -312,7 +312,7 @@ public class ImageConversionsClientTests
             JobBody("Failed", error: "\"The uploaded file can't be converted.\""));
         using var client = Client(api);
 
-        var result = await client.ImageConversions.GetJob(ConversionId, JobId, TestContext.Current.CancellationToken);
+        var result = await client.ImageConversions.GetJob(JobId, TestContext.Current.CancellationToken);
 
         var job = result.Value;
         job.Status.GetValueOrThrow().ShouldBe(ConversionJobStatus.Failed);
@@ -326,7 +326,7 @@ public class ImageConversionsClientTests
         using var api = new StubHandler().Respond(HttpStatusCode.OK, QueuedJobBody);
         using var client = Client(api);
 
-        var result = await client.ImageConversions.GetJob(ConversionId, JobId, TestContext.Current.CancellationToken);
+        var result = await client.ImageConversions.GetJob(JobId, TestContext.Current.CancellationToken);
 
         var job = result.Value;
         job.Status.GetValueOrThrow().ShouldBe(ConversionJobStatus.Queued);
@@ -340,7 +340,7 @@ public class ImageConversionsClientTests
         using var api = new StubHandler().Respond(HttpStatusCode.OK, QueuedJobBody);
         using var client = Client(api);
 
-        var result = await client.ImageConversions.GetJob(ConversionId, JobId, TestContext.Current.CancellationToken);
+        var result = await client.ImageConversions.GetJob(JobId, TestContext.Current.CancellationToken);
 
         var job = result.Value;
         job.Position.GetValueOrThrow().ShouldBe(12);
@@ -354,7 +354,7 @@ public class ImageConversionsClientTests
         using var api = new StubHandler().Respond(HttpStatusCode.OK, JobBody("Queued", position: "null"));
         using var client = Client(api);
 
-        var result = await client.ImageConversions.GetJob(ConversionId, JobId, TestContext.Current.CancellationToken);
+        var result = await client.ImageConversions.GetJob(JobId, TestContext.Current.CancellationToken);
 
         result.Value.Position.HasNoValue.ShouldBeTrue();
     }
@@ -365,7 +365,7 @@ public class ImageConversionsClientTests
         using var api = new StubHandler().Respond(HttpStatusCode.OK, JobBody("Queued", queuedAt: null));
         using var client = Client(api);
 
-        var result = await client.ImageConversions.GetJob(ConversionId, JobId, TestContext.Current.CancellationToken);
+        var result = await client.ImageConversions.GetJob(JobId, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBeOfType<UnexpectedError>();
     }
@@ -376,7 +376,7 @@ public class ImageConversionsClientTests
         using var api = new StubHandler().Respond(HttpStatusCode.OK, JobBody("Paused"));
         using var client = Client(api);
 
-        var result = await client.ImageConversions.GetJob(ConversionId, JobId, TestContext.Current.CancellationToken);
+        var result = await client.ImageConversions.GetJob(JobId, TestContext.Current.CancellationToken);
 
         result.Value.Status.HasNoValue.ShouldBeTrue();
     }
@@ -397,7 +397,7 @@ public class ImageConversionsClientTests
         using var api = new StubHandler().Respond(HttpStatusCode.OK, JobBody("Completed", result: relative));
         using var client = Client(api);
 
-        var result = await client.ImageConversions.GetJob(ConversionId, JobId, TestContext.Current.CancellationToken);
+        var result = await client.ImageConversions.GetJob(JobId, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBeOfType<UnexpectedError>();
     }
@@ -408,7 +408,7 @@ public class ImageConversionsClientTests
         using var api = new StubHandler().Respond(HttpStatusCode.OK, JobBody("Completed"));
         using var client = Client(api);
 
-        var result = await client.ImageConversions.GetJob(ConversionId, JobId, TestContext.Current.CancellationToken);
+        var result = await client.ImageConversions.GetJob(JobId, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBeOfType<UnexpectedError>();
     }
@@ -419,7 +419,7 @@ public class ImageConversionsClientTests
         using var api = new StubHandler().Respond(HttpStatusCode.NotFound, NotFoundBody);
         using var client = Client(api);
 
-        var result = await client.ImageConversions.GetJob(ConversionId, JobId, TestContext.Current.CancellationToken);
+        var result = await client.ImageConversions.GetJob(JobId, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBeOfType<NotFoundError>();
     }

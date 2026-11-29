@@ -219,15 +219,18 @@ public sealed class ImageConversionsClient
     /// Reads a queued conversion: its status, the converted image once it
     /// completed, or why it failed.
     /// </summary>
-    /// <param name="id">The id <see cref="Upload"/> returned.</param>
-    /// <param name="job">The id a convert of that upload returned.</param>
+    /// <param name="job">
+    /// The id returned by
+    /// <see cref="Convert(ImageConversionId, ImageConversionParameters, CancellationToken)"/>
+    /// or <see cref="Convert(ImageConversionId, ConversionPresetId, CancellationToken)"/>.
+    /// </param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>
     /// The job, failed conversions included, or why the read failed:
     /// <list type="bullet">
     /// <item><description>
-    /// <see cref="NotFoundError"/>: the upload has no job with the id, or the
-    /// job's result is no longer kept.
+    /// <see cref="NotFoundError"/>: no job with the id, or the job's result is
+    /// no longer kept.
     /// </description></item>
     /// <item><description>
     /// <see cref="AuthenticationError"/> or <see cref="ForbiddenError"/>: the
@@ -250,7 +253,6 @@ public sealed class ImageConversionsClient
     /// after it finishes.
     /// </remarks>
     public Task<Result<ConversionJob, OcctooError>> GetJob(
-        ImageConversionId id,
         ConversionJobId job,
         CancellationToken cancellationToken = default) =>
         OcctooTransport
@@ -259,11 +261,11 @@ public sealed class ImageConversionsClient
                 _requestTimeout,
                 OcctooTransport.Request(
                     HttpMethod.Get,
-                    new($"v1/image-conversions/{id.Value:D}/jobs/{job.Value:D}", UriKind.Relative)),
+                    new($"v1/image-conversions/jobs/{job.Value:D}", UriKind.Relative)),
                 GetJobOperation,
                 ImageConversionsJsonContext.Default.ConversionJobDto,
                 cancellationToken,
-                [new(IdTag, id.Value.ToString("D")), new(JobTag, job.Value.ToString("D"))],
+                [new(JobTag, job.Value.ToString("D"))],
                 read => [new(StatusTag, read.Status)])
             .Bind(ToJob);
 
