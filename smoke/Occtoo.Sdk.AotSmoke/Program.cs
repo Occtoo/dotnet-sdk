@@ -329,7 +329,7 @@ Check("acknowledgement parsed with its status and committed position", acknowled
 
 // 7. Image conversions: the value objects' generated patterns, the create
 //    response, one byte transfer, the convert payloads with their enums, and
-//    the job read with its status and converted image.
+//    the job read with its status, converted image, queue time and position.
 Check("ImageAspectRatio rejects a ratio the API would reject", !ImageAspectRatio.TryFrom("01:1", out _));
 Check("ImageBackground rejects a color the API would reject", !ImageBackground.TryFrom("#FFFFFF", out _));
 
@@ -356,6 +356,8 @@ transport.Enqueue(HttpStatusCode.Accepted, """
     {
       "id": "0193a5c4-7e1f-7b2a-9c3d-4e5f60718293",
       "status": "Queued",
+      "position": 12,
+      "queuedAt": "2026-11-29T10:14:03.512417+00:00",
       "result": null,
       "error": null
     }
@@ -380,6 +382,8 @@ transport.Enqueue(HttpStatusCode.OK, """
     {
       "id": "0193a5c4-7e1f-7b2a-9c3d-4e5f60718293",
       "status": "Completed",
+      "position": null,
+      "queuedAt": "2026-11-29T10:14:03.512417+00:00",
       "result": {
         "url": "https://tenant.blob.core.windows.net/conversions/shoe.webp?sig=def",
         "expiresAt": "2099-01-01T01:00:00Z",
@@ -401,6 +405,10 @@ Check("completed conversion job parsed with its status and converted image", job
         Image: { HasValue: true, Value: { Filename: "shoe.webp", ContentType: "image/webp", Size: 81234 } },
     },
 } && job.Value.Image.Value.Url.Host == "tenant.blob.core.windows.net");
+Check("completed conversion job parsed with its queue time and no position", job is { IsSuccess: true }
+    && job.Value.Position.HasNoValue
+    && job.Value.QueuedAt == new DateTimeOffset(2026, 11, 29, 10, 14, 3, 512, 417, TimeSpan.Zero)
+    && job.Value.QueuedAt.Offset == TimeSpan.Zero);
 
 Console.WriteLine(failures == 0 ? "AOT smoke: OK" : $"AOT smoke: {failures} FAILED");
 return failures == 0 ? 0 : 1;

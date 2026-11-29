@@ -243,9 +243,11 @@ public sealed class ImageConversionsClient
     /// <see cref="ConversionJobStatus.Completed"/> or
     /// <see cref="ConversionJobStatus.Failed"/>. How long that takes depends
     /// on how much Occtoo is converting at the time. A job can go back to
-    /// <see cref="ConversionJobStatus.Queued"/> when Occtoo retries it. Every read of a completed job returns a new
-    /// link that lasts an hour. A job stays readable for at least a day after
-    /// it finishes.
+    /// <see cref="ConversionJobStatus.Queued"/> when Occtoo retries it. While
+    /// the job is queued, <see cref="ConversionJob.Position"/> estimates how
+    /// many conversions are ahead of it. Every read of a completed job returns
+    /// a new link that lasts an hour. A job stays readable for at least a day
+    /// after it finishes.
     /// </remarks>
     public Task<Result<ConversionJob, OcctooError>> GetJob(
         ImageConversionId id,
@@ -552,17 +554,21 @@ public sealed class ImageConversionsClient
     private static Result<ConversionJob, OcctooError> ToJob(ConversionJobDto job)
     {
         var status = Enums.Read<ConversionJobStatus>(job.Status);
+        var position = job.Position.HasValue ? Maybe.From(job.Position.Value) : Maybe<int>.None;
         var error = job.Error is { Length: > 0 } message ? Maybe.From(message) : Maybe<string>.None;
 
         return ToJobId(job)
             .Bind(
-                id => job.Result switch
+                id => (job.QueuedAt, job.Result) switch
                 {
-                    { } result => ToConvertedImage(result)
-                        .Map(image => new ConversionJob(id, status, image, error)),
-                    null when status == ConversionJobStatus.Completed => new UnexpectedError(
+                    (null, _) => new UnexpectedError(
+                        $"Occtoo returned conversion job '{id}' without the time it was queued."),
+                    ({ } queuedAt, { } result) => ToConvertedImage(result)
+                        .Map(image => new ConversionJob(id, status, position, queuedAt, image, error)),
+                    (_, null) when status == ConversionJobStatus.Completed => new UnexpectedError(
                         $"Occtoo returned completed conversion job '{id}' without its converted image."),
-                    null => new ConversionJob(id, status, Maybe<ConvertedImage>.None, error),
+                    ({ } queuedAt, null) => new ConversionJob(
+                        id, status, position, queuedAt, Maybe<ConvertedImage>.None, error),
                 });
     }
 

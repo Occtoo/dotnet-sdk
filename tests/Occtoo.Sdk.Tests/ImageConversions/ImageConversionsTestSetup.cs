@@ -41,18 +41,29 @@ internal static class ImageConversionsTestSetup
         }
         """;
 
-    internal static readonly string QueuedJobBody = JobBody("Queued");
+    internal const string JobQueuedAt = "2026-11-29T10:14:03.512417+00:00";
+
+    internal static readonly string QueuedJobBody = JobBody("Queued", position: "12");
 
     internal static readonly string CompletedJobBody = JobBody("Completed", result: ConvertedBody);
 
     /// <summary>
     /// The job resource Occtoo returns from a convert and a job read, with
+    /// <paramref name="position"/>, <paramref name="queuedAt"/>,
     /// <paramref name="result"/> and <paramref name="error"/> as raw JSON.
+    /// A null <paramref name="queuedAt"/> leaves the field out.
     /// </summary>
-    internal static string JobBody(string status, string result = "null", string error = "null") => $$"""
+    internal static string JobBody(
+        string status,
+        string position = "null",
+        string? queuedAt = $"\"{JobQueuedAt}\"",
+        string result = "null",
+        string error = "null") => $$"""
         {
           "id": "{{JobIdValue}}",
           "status": "{{status}}",
+          "position": {{position}},
+          {{(queuedAt is null ? "" : $"\"queuedAt\": {queuedAt},")}}
           "result": {{result}},
           "error": {{error}}
         }

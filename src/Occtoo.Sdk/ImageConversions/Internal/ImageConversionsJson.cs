@@ -49,6 +49,10 @@ internal sealed record ConversionJobDto
 
     public string? Status { get; init; }
 
+    public int? Position { get; init; }
+
+    public DateTimeOffset? QueuedAt { get; init; }
+
     public ConvertedImageDto? Result { get; init; }
 
     public string? Error { get; init; }

@@ -293,6 +293,8 @@ public class ImageConversionsClientTests
         result.Value.ShouldBe(new ConversionJob(
             JobId,
             ConversionJobStatus.Completed,
+            Maybe<int>.None,
+            DateTimeOffset.Parse(JobQueuedAt, null),
             new ConvertedImage(
                 new Uri(DownloadUrl),
                 DateTimeOffset.Parse(DownloadExpiry, null),
@@ -329,8 +331,46 @@ public class ImageConversionsClientTests
         result.Value.ShouldBe(new ConversionJob(
             JobId,
             ConversionJobStatus.Queued,
+            12,
+            DateTimeOffset.Parse(JobQueuedAt, null),
             Maybe<ConvertedImage>.None,
             Maybe<string>.None));
+    }
+
+    [Fact]
+    public async Task A_queued_job_carries_its_position_and_the_time_it_was_queued()
+    {
+        using var api = new StubHandler().Respond(HttpStatusCode.OK, QueuedJobBody);
+        using var client = Client(api);
+
+        var result = await client.ImageConversions.GetJob(ConversionId, JobId, TestContext.Current.CancellationToken);
+
+        var job = result.Value;
+        job.Position.GetValueOrThrow().ShouldBe(12);
+        job.QueuedAt.ShouldBe(new DateTimeOffset(2026, 11, 29, 10, 14, 3, 512, 417, TimeSpan.Zero));
+        job.QueuedAt.Offset.ShouldBe(TimeSpan.Zero);
+    }
+
+    [Fact]
+    public async Task A_job_without_a_position_reads_it_as_absent()
+    {
+        using var api = new StubHandler().Respond(HttpStatusCode.OK, JobBody("Queued", position: "null"));
+        using var client = Client(api);
+
+        var result = await client.ImageConversions.GetJob(ConversionId, JobId, TestContext.Current.CancellationToken);
+
+        result.Value.Position.HasNoValue.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_job_without_the_time_it_was_queued_is_an_unexpected_error()
+    {
+        using var api = new StubHandler().Respond(HttpStatusCode.OK, JobBody("Queued", queuedAt: null));
+        using var client = Client(api);
+
+        var result = await client.ImageConversions.GetJob(ConversionId, JobId, TestContext.Current.CancellationToken);
+
+        result.Error.ShouldBeOfType<UnexpectedError>();
     }
 
     [Fact]

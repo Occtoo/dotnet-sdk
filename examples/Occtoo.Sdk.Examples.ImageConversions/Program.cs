@@ -80,6 +80,7 @@ try
     // Convert returns before the conversion runs, so read the job about once
     // a second until it completes or fails.
     ConvertedImage image;
+    int? lastPosition = null;
     while (true)
     {
         await Task.Delay(TimeSpan.FromSeconds(1), stopping.Token);
@@ -110,6 +111,19 @@ try
         {
             Console.Error.WriteLine($"Conversion failed: {job.Error.GetValueOrDefault("Occtoo didn't say why.")}");
             return 1;
+        }
+
+        // While the job waits, print how many conversions are ahead of it
+        // whenever that number changes. It's an estimate and can be missing.
+        if (job.Position.TryGetValue(out var ahead) && ahead != lastPosition)
+        {
+            Console.WriteLine(ahead switch
+            {
+                0 => "Queued, next in line.",
+                >= 1000 => "Queued, 1000 or more ahead.",
+                _ => $"Queued, {ahead} ahead.",
+            });
+            lastPosition = ahead;
         }
 
         // Queued, Running, or a status this SDK version doesn't know: read again.
