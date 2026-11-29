@@ -124,7 +124,7 @@ The statuses:
 
 Read the job every second or two until it's `Completed` or `Failed`. How long that takes depends on how much Occtoo is converting at the time. A failed conversion is still a successful read: `GetJob` succeeds with `Status` `Failed` and the message in `Error`. A failed `Result` means the read itself failed.
 
-Every read of a completed job returns a new download link that lasts an hour, so read the job again when a link has expired. A job stays readable for at least a day after it finishes. Once Occtoo no longer keeps the result, or for an id that isn't a job, `GetJob` fails with a `NotFoundError`.
+Every read of a completed job returns a new download link that lasts an hour, so read the job again when a link has expired. A job stays readable for at least a day after it finishes. Once Occtoo no longer keeps the result, or when no job has the id, `GetJob` fails with a `NotFoundError`.
 
 `Status` is read like every enum in the SDK: a status this SDK version doesn't know reads as absent, as on [asset states](assets.md#reading-state-afterwards). `Image` and `Error` are still filled in when Occtoo sends them.
 
