@@ -48,13 +48,15 @@ public class WhereTests
     }
 
     [Fact]
-    public void Operators_build_flat_groups()
+    public void Chained_and_and_or_build_flat_groups()
     {
-        var where = Where.Text("brand").Eq("Acme") & Where.Integer("stock").Gt(0) & !Where.InSegment("campaigns", "clearance");
+        var where = Where.Text("brand").Eq("Acme")
+            .And(Where.Integer("stock").Gt(0))
+            .And(Where.Not(Where.InSegment("campaigns", "clearance")));
 
         where.ToString().ShouldBe(
             """{"and":[{"text":{"property":"brand","eq":"Acme"}},{"integer":{"property":"stock","gt":0}},{"not":{"segment":{"definitionId":"campaigns","id":"clearance"}}}]}""");
-        (Where.HasValue("a") | Where.HasValue("b")).ToString()
+        Where.HasValue("a").Or(Where.HasValue("b")).ToString()
             .ShouldBe("""{"or":[{"hasValue":{"property":"a"}},{"hasValue":{"property":"b"}}]}""");
     }
 

@@ -26,9 +26,9 @@ condition the API would reject for having none or several doesn't compile.
 using Occtoo.Cards;
 
 var where = Where.Text("brand").IgnoringCase().Eq("Acme")
-    & Where.Integer("stock").Gt(0).Lte(100)
-    & Where.Related("productVariants").Matching(Where.Boolean("active").Eq(true)).Counting(CountRange.AtLeast(1))
-    & !Where.InSegment("campaigns", "clearance");
+    .And(Where.Integer("stock").Gt(0).Lte(100))
+    .And(Where.Related("productVariants").Matching(Where.Boolean("active").Eq(true)).Counting(CountRange.AtLeast(1)))
+    .And(Where.Not(Where.InSegment("campaigns", "clearance")));
 ```
 
 | Leaf | Operations | Modifiers |
@@ -41,8 +41,9 @@ var where = Where.Text("brand").IgnoringCase().Eq("Acme")
 | `Where.InSegment(definitionId, segmentId)` | — | |
 | `Where.Related(relationId)` | `Matching(where)`, `Counting(CountRange)` — every nested condition applies to the same related card | |
 
-`&`, `|` and `!` (or `Where.All`, `Where.Any`, `Where.Not`) combine
-conditions; chains of the same operator stay one flat group. `CountRange` is
+`.And(…)`, `.Or(…)`, `Where.Not(…)`, and `Where.All(…)` / `Where.Any(…)`
+for many at once, combine conditions; a chain of `.And` (or `.Or`) stays one
+flat group. `CountRange` is
 `Exactly`, `AtLeast`, `AtMost` or `Between`, all inclusive. With languages,
 every listed translation must match: there is no fallback.
 

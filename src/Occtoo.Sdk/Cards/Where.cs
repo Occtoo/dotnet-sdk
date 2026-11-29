@@ -16,8 +16,8 @@ namespace Occtoo.Cards;
 /// <example>
 /// <code>
 /// var inStock = Where.Text("brand").IgnoringCase().Eq("acme")
-///     &amp; Where.Integer("stock").Gt(0).Lte(100)
-///     &amp; !Where.InSegment("campaigns", "clearance");
+///     .And(Where.Integer("stock").Gt(0).Lte(100))
+///     .And(Where.Not(Where.InSegment("campaigns", "clearance")));
 /// </code>
 /// </example>
 public abstract class Where
@@ -97,23 +97,11 @@ public abstract class Where
             : throw new ArgumentException("A condition is a JSON object.", nameof(json));
     }
 
-    /// <summary>Both conditions match.</summary>
-    public static Where operator &(Where left, Where right) => All(left, right);
+    /// <summary>This condition and <paramref name="other"/> both match; chained calls stay one flat group.</summary>
+    public Where And(Where other) => All(this, other);
 
-    /// <summary>Either condition matches.</summary>
-    public static Where operator |(Where left, Where right) => Any(left, right);
-
-    /// <summary>The condition does not match.</summary>
-    public static Where operator !(Where condition) => Not(condition);
-
-    /// <summary>Both conditions match.</summary>
-    public static Where BitwiseAnd(Where left, Where right) => All(left, right);
-
-    /// <summary>Either condition matches.</summary>
-    public static Where BitwiseOr(Where left, Where right) => Any(left, right);
-
-    /// <summary>The condition does not match.</summary>
-    public static Where LogicalNot(Where condition) => Not(condition);
+    /// <summary>This condition or <paramref name="other"/> matches; chained calls stay one flat group.</summary>
+    public Where Or(Where other) => Any(this, other);
 
     /// <summary>The condition in the API's JSON form.</summary>
     public override string ToString()
