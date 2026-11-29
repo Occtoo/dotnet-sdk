@@ -125,6 +125,10 @@ try
             });
             lastPosition = ahead;
         }
+        else if (job.Position.HasNoValue)
+        {
+            lastPosition = null;
+        }
 
         // Queued, Running, or a status this SDK version doesn't know: read again.
     }
