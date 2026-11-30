@@ -30,19 +30,25 @@ else
 
 async Task<Result<ConversionJob, OcctooError>> WaitForJob(ConversionJobId id)
 {
-    Result<ConversionJob, OcctooError> read;
+    ConversionJob? job = null;
     do
     {
         await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
-        read = await client.ImageConversions.GetJob(id, cancellationToken)
-            .Tap(job => logger.LogInformation("Job {Job}: {Status}, queue position {Position}", id, job.Status, job.Position))
-            .TapError(error => logger.LogWarning("Couldn't read job {Job}: {Error}", id, error));
-    }
-    while (read.IsSuccess
-        ? read.Value.Status.GetValueOrDefault() is not (ConversionJobStatus.Completed or ConversionJobStatus.Failed)
-        : read.Error is TransientError);
 
-    return read;
+        var read = await client.ImageConversions.GetJob(id, cancellationToken);
+        if (read.IsFailure)
+        {
+            if (read.Error is not TransientError)
+                return read.Error;
+            continue;
+        }
+
+        job = read.Value;
+        logger.LogInformation("Job {Job}: {Status}, queue position {Position}", id, job.Status, job.Position);
+    }
+    while (job?.Status.GetValueOrDefault() is not (ConversionJobStatus.Completed or ConversionJobStatus.Failed));
+
+    return job;
 }
 ```
 
