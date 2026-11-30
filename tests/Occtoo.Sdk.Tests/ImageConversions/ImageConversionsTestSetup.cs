@@ -57,13 +57,14 @@ internal static class ImageConversionsTestSetup
         string status,
         string position = "null",
         string? queuedAt = $"\"{JobQueuedAt}\"",
+        string result = "null",
         string error = "null") => $$"""
         {
           "id": "{{JobIdValue}}",
           "status": "{{status}}",
           "position": {{position}},
           {{(queuedAt is null ? "" : $"\"queuedAt\": {queuedAt},")}}
-          "result": null,
+          "result": {{result}},
           "error": {{error}}
         }
         """;
