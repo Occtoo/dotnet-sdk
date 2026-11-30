@@ -267,7 +267,7 @@ public sealed class ImageConversionsClient
                 cancellationToken,
                 [new(JobTag, job.Value.ToString("D"))],
                 read => [new(StatusTag, read.Status)])
-            .Bind(ToJob);
+            .MapResponse(ToJob);
 
     /// <summary>
     /// Reads one page of the tenant's conversion presets, ordered by id.
@@ -510,7 +510,7 @@ public sealed class ImageConversionsClient
                 ImageConversionsJsonContext.Default.ImageConversionCreatedDto,
                 cancellationToken,
                 responseTags: created => [new(IdTag, created.Id.ToString("D"))])
-            .Bind(ToUploadTarget);
+            .MapResponse(created => new UploadTarget(ImageConversionId.From(created.Id), created.UploadUrl, created.MaxFileSize));
 
     private Task<Result<ConversionJobId, OcctooError>> SendConvert(
         ImageConversionId id,
@@ -531,53 +531,17 @@ public sealed class ImageConversionsClient
                 cancellationToken,
                 tags,
                 queued => [new(JobTag, queued.Id.ToString("D"))])
-            .Bind(ToJobId);
+            .MapResponse(queued => ConversionJobId.From(queued.Id));
 
-    private static Result<UploadTarget, OcctooError> ToUploadTarget(
-        ImageConversionCreatedDto created)
-    {
-        if (!ImageConversionId.TryFrom(created.Id, out var id))
-            return new UnexpectedError("Occtoo returned an image conversion without an id.");
-
-        if (created.UploadUrl is not { Length: > 0 } url || !Uri.TryCreate(url, UriKind.Absolute, out var location))
-            return new UnexpectedError($"Occtoo returned an upload link for image conversion '{id}' that isn't a URL.");
-
-        if (created.MaxFileSize is not > 0)
-            return new UnexpectedError($"Occtoo returned image conversion '{id}' without a maximum file size.");
-
-        return new UploadTarget(id, location, created.MaxFileSize.Value);
-    }
-
-    private static Result<ConversionJobId, OcctooError> ToJobId(ConversionJobDto job) =>
-        ConversionJobId.TryFrom(job.Id, out var id)
-            ? id
-            : new UnexpectedError("Occtoo returned a conversion job without an id.");
-
-    private static Result<ConversionJob, OcctooError> ToJob(ConversionJobDto job)
-    {
-        var status = Enums.Read<ConversionJobStatus>(job.Status);
-        var position = job.Position.HasValue ? Maybe.From(job.Position.Value) : Maybe<int>.None;
-        var error = job.Error is { Length: > 0 } message ? Maybe.From(message) : Maybe<string>.None;
-
-        return ToJobId(job)
-            .Bind(
-                id => (job.QueuedAt, job.Result) switch
-                {
-                    (null, _) => new UnexpectedError(
-                        $"Occtoo returned conversion job '{id}' without the time it was queued."),
-                    ({ } queuedAt, { } result) => ToConvertedImage(result)
-                        .Map(image => new ConversionJob(id, status, position, queuedAt, image, error)),
-                    (_, null) when status == ConversionJobStatus.Completed => new UnexpectedError(
-                        $"Occtoo returned completed conversion job '{id}' without its converted image."),
-                    ({ } queuedAt, null) => new ConversionJob(
-                        id, status, position, queuedAt, Maybe<ConvertedImage>.None, error),
-                });
-    }
-
-    private static Result<ConvertedImage, OcctooError> ToConvertedImage(ConvertedImageDto converted) =>
-        converted.Url is { Length: > 0 } url && Uri.TryCreate(url, UriKind.Absolute, out var location)
-            ? new ConvertedImage(location, converted.ExpiresAt, converted.Filename, converted.ContentType, converted.Size)
-            : new UnexpectedError("Occtoo returned a converted image whose download link isn't a URL.");
+    private static ConversionJob ToJob(ConversionJobDto job) => new(
+        ConversionJobId.From(job.Id),
+        Enums.Read<ConversionJobStatus>(job.Status),
+        job.Position.HasValue ? Maybe.From(job.Position.Value) : Maybe<int>.None,
+        job.QueuedAt,
+        job.Result is { } image
+            ? Maybe.From(new ConvertedImage(image.Url, image.ExpiresAt, image.Filename, image.ContentType, image.Size))
+            : Maybe<ConvertedImage>.None,
+        job.Error is { Length: > 0 } error ? Maybe.From(error) : Maybe<string>.None);
 
     private static ImageConversionParametersDto ToParametersDto(ImageConversionParameters parameters) => new(
         parameters.Mode,

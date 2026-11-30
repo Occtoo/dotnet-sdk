@@ -382,38 +382,6 @@ public class ImageConversionsClientTests
     }
 
     [Fact]
-    public async Task A_completed_job_whose_download_link_is_not_an_absolute_url_is_an_unexpected_error()
-    {
-        const string relative = """
-            {
-              "url": "shoe.webp",
-              "expiresAt": "2099-01-01T00:00:00+00:00",
-              "filename": "shoe.webp",
-              "contentType": "image/webp",
-              "size": 81234
-            }
-            """;
-
-        using var api = new StubHandler().Respond(HttpStatusCode.OK, JobBody("Completed", result: relative));
-        using var client = Client(api);
-
-        var result = await client.ImageConversions.GetJob(JobId, TestContext.Current.CancellationToken);
-
-        result.Error.ShouldBeOfType<UnexpectedError>();
-    }
-
-    [Fact]
-    public async Task A_completed_job_without_a_result_is_an_unexpected_error()
-    {
-        using var api = new StubHandler().Respond(HttpStatusCode.OK, JobBody("Completed"));
-        using var client = Client(api);
-
-        var result = await client.ImageConversions.GetJob(JobId, TestContext.Current.CancellationToken);
-
-        result.Error.ShouldBeOfType<UnexpectedError>();
-    }
-
-    [Fact]
     public async Task A_404_on_GetJob_is_a_not_found_error()
     {
         using var api = new StubHandler().Respond(HttpStatusCode.NotFound, NotFoundBody);

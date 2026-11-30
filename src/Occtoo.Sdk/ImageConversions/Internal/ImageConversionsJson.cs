@@ -7,11 +7,11 @@ internal sealed record RequestImageConversionDto(string Filename);
 
 internal sealed record ImageConversionCreatedDto
 {
-    public Guid Id { get; init; }
+    public required Guid Id { get; init; }
 
-    public string? UploadUrl { get; init; }
+    public required Uri UploadUrl { get; init; }
 
-    public long? MaxFileSize { get; init; }
+    public required long MaxFileSize { get; init; }
 }
 
 internal sealed record ConvertImageDto
@@ -32,7 +32,7 @@ internal sealed record ImageConversionParametersDto(
 
 internal sealed record ConvertedImageDto
 {
-    public string? Url { get; init; }
+    public required Uri Url { get; init; }
 
     public DateTimeOffset ExpiresAt { get; init; }
 
@@ -45,13 +45,13 @@ internal sealed record ConvertedImageDto
 
 internal sealed record ConversionJobDto
 {
-    public Guid Id { get; init; }
+    public required Guid Id { get; init; }
 
     public string? Status { get; init; }
 
     public int? Position { get; init; }
 
-    public DateTimeOffset? QueuedAt { get; init; }
+    public required DateTimeOffset QueuedAt { get; init; }
 
     public ConvertedImageDto? Result { get; init; }
 
