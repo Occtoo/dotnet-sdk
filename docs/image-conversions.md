@@ -3,55 +3,54 @@
 `client.ImageConversions` wraps `/v1/image-conversions` and `/v1/conversion-presets`: upload an image once, then convert it as often as you like, with parameters you pass or with one of the tenant's conversion presets. Each conversion resizes the original onto a canvas and re-encodes it. `Convert` queues the conversion and returns a job id; read the job with `GetJob` every second or two until it's done, then download the result from its temporary link.
 
 ```csharp
+ConversionPresetId preset = "web-thumbnail";
 var thumbnail = new ImageConversionParameters(
     ImageConversionMode.Fit, TargetSize: 400, AspectRatio: "1:1", ImageOutputFormat.Webp, Quality: 80);
 
-var queued = await client.ImageConversions.Upload(AssetContent.FromFile("files/shoe.tif"), "shoe.tif", cancellationToken)
-    .Bind(id => client.ImageConversions.Convert(id, thumbnail, cancellationToken));
+var finished = await client.ImageConversions.GetPreset(preset, cancellationToken)
+    .OnFailureCompensate(async error => error is NotFoundError
+        ? await client.ImageConversions.CreatePreset(preset, "Web thumbnail", thumbnail, cancellationToken)
+        : error)
+    .Bind(_ => client.ImageConversions.Upload(AssetContent.FromFile("files/shoe.tif"), "shoe.tif", cancellationToken))
+    .Bind(original => client.ImageConversions.Convert(original, preset, cancellationToken))
+    .Bind(id => WaitForJob(id));
 
-if (queued.IsFailure)
+if (finished.IsFailure)
+    logger.LogWarning("Couldn't convert shoe.tif: {Error}", finished.Error);
+else if (finished.Value.Status == ConversionJobStatus.Failed)
+    logger.LogWarning("The conversion failed: {Error}", finished.Value.Error.GetValueOrDefault());
+else
 {
-    logger.LogWarning("Conversion wasn't queued: {Error}", queued.Error);
-    return;
+    var image = finished.Value.Image.Value;
+    using var http = new HttpClient();
+    await using var body = await http.GetStreamAsync(image.Url, cancellationToken);
+    await using var file = File.Create(Path.GetFileName(image.Filename));
+    await body.CopyToAsync(file, cancellationToken);
 }
 
-while (true)
+async Task<Result<ConversionJob, OcctooError>> WaitForJob(ConversionJobId id)
 {
-    await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
-
-    var read = await client.ImageConversions.GetJob(queued.Value, cancellationToken);
-    if (read.IsFailure)
+    Result<ConversionJob, OcctooError> read;
+    do
     {
-        if (read.Error is TransientError)
-        {
-            logger.LogWarning("Couldn't read the conversion, retrying: {Error}", read.Error);
-            continue;
-        }
-
-        logger.LogWarning("Couldn't read the conversion, giving up: {Error}", read.Error);
-        break;
+        await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+        read = await client.ImageConversions.GetJob(id, cancellationToken)
+            .Tap(job => logger.LogInformation("Job {Job}: {Status}, queue position {Position}", id, job.Status, job.Position))
+            .TapError(error => logger.LogWarning("Couldn't read job {Job}: {Error}", id, error));
     }
+    while (read.IsSuccess
+        ? read.Value.Status.GetValueOrDefault() is not (ConversionJobStatus.Completed or ConversionJobStatus.Failed)
+        : read.Error is TransientError);
 
-    var job = read.Value;
-    if (job.Status == ConversionJobStatus.Completed)
-    {
-        logger.LogInformation("Thumbnail at {Url}", job.Image.Value.Url);
-        break;
-    }
-
-    if (job.Status == ConversionJobStatus.Failed)
-    {
-        logger.LogWarning("Conversion failed: {Error}", job.Error.GetValueOrDefault());
-        break;
-    }
+    return read;
 }
 ```
 
-The loop stops when the conversion completes or fails, when a read fails with anything other than a `TransientError` (polling again won't fix those), or when `cancellationToken` is cancelled.
+Each pass waits a second, reads the job with `GetJob`, and logs its status and queue position. The wait ends when the job is `Completed` or `Failed`, or when a read fails with anything other than a `TransientError`, since reading again won't fix that. Cancel `cancellationToken` to stop a wait that never finishes. The download link is pre-signed, so a plain `HttpClient` can download it without an Occtoo credential.
 
 Runnable: [`examples/Occtoo.Sdk.Examples.ImageConversions`](../examples/Occtoo.Sdk.Examples.ImageConversions).
 
-`Upload`, `Convert` and `GetJob` need a credential with `write:media`; see [authentication.md](authentication.md).
+The example needs a credential with `read:media` for `GetPreset` and `write:media` for `CreatePreset`, `Upload`, `Convert` and `GetJob`; see [authentication.md](authentication.md).
 
 ## Upload
 
