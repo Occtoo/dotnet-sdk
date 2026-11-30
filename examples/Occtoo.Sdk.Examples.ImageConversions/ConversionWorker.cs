@@ -120,7 +120,7 @@ internal sealed class ConversionWorker(
             await using var file = File.Create(path);
             await body.CopyToAsync(file, stoppingToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or IOException)
+        catch (Exception exception) when (exception is HttpRequestException or IOException or TaskCanceledException { InnerException: TimeoutException })
         {
             logger.LogError(exception, "Couldn't download the converted image to {Path}", path);
             return false;
