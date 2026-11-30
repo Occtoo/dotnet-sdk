@@ -15,7 +15,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Occtoo;
 using Occtoo.Authentication;
 using Occtoo.DependencyInjection;
 using Occtoo.Sdk.Examples.ImageConversions;
@@ -30,7 +29,7 @@ builder.Services.AddSingleton(settings);
 builder.Services.AddOcctooClient(options => options with
 {
     Credential = OcctooCredential.ClientCredentials(
-        new OcctooAuthorityOptions
+        new()
         {
             ClientId = ClientId.From(settings.ClientId),
             Audience = Audience.From(settings.TenantId),
