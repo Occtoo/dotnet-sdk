@@ -7,11 +7,11 @@ internal sealed record RequestImageConversionDto(string Filename);
 
 internal sealed record ImageConversionCreatedDto
 {
-    public Guid Id { get; init; }
+    public required Guid Id { get; init; }
 
-    public string? UploadUrl { get; init; }
+    public required Uri UploadUrl { get; init; }
 
-    public long? MaxFileSize { get; init; }
+    public required long MaxFileSize { get; init; }
 }
 
 internal sealed record ConvertImageDto
@@ -32,7 +32,7 @@ internal sealed record ImageConversionParametersDto(
 
 internal sealed record ConvertedImageDto
 {
-    public string? Url { get; init; }
+    public required Uri Url { get; init; }
 
     public DateTimeOffset ExpiresAt { get; init; }
 
@@ -41,6 +41,21 @@ internal sealed record ConvertedImageDto
     public string ContentType { get; init; } = "";
 
     public long Size { get; init; }
+}
+
+internal sealed record ConversionJobDto
+{
+    public required Guid Id { get; init; }
+
+    public string? Status { get; init; }
+
+    public int? Position { get; init; }
+
+    public required DateTimeOffset QueuedAt { get; init; }
+
+    public ConvertedImageDto? Result { get; init; }
+
+    public string? Error { get; init; }
 }
 
 internal sealed record CreateConversionPresetDto(
@@ -96,7 +111,7 @@ internal sealed record ForwardPageDto<T>
 [JsonSerializable(typeof(RequestImageConversionDto))]
 [JsonSerializable(typeof(ImageConversionCreatedDto))]
 [JsonSerializable(typeof(ConvertImageDto))]
-[JsonSerializable(typeof(ConvertedImageDto))]
+[JsonSerializable(typeof(ConversionJobDto))]
 [JsonSerializable(typeof(CreateConversionPresetDto))]
 [JsonSerializable(typeof(UpdateConversionPresetDto))]
 [JsonSerializable(typeof(ConversionPresetDto))]

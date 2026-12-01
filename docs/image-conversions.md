@@ -1,27 +1,62 @@
 # Image conversions
 
-`client.ImageConversions` wraps `/v1/image-conversions` and `/v1/conversion-presets`: upload an image once, then convert it as often as you like, with parameters you pass or with one of the tenant's conversion presets. Each conversion resizes the original onto a canvas, re-encodes it and returns a temporary download link.
+`client.ImageConversions` wraps `/v1/image-conversions` and `/v1/conversion-presets`: upload an image once, then convert it as often as you like, with parameters you pass or with one of the tenant's conversion presets. Each conversion resizes the original onto a canvas and re-encodes it. `Convert` queues the conversion and returns a job id; read the job with `GetJob` every second or two until it's done, then download the result from its temporary link.
 
 ```csharp
+ConversionPresetId preset = "web-thumbnail";
 var thumbnail = new ImageConversionParameters(
     ImageConversionMode.Fit, TargetSize: 400, AspectRatio: "1:1", ImageOutputFormat.Webp, Quality: 80);
 
-var large = new ImageConversionParameters(
-    ImageConversionMode.FillBackground, TargetSize: 2000, AspectRatio: "4:3", ImageOutputFormat.Jpg, Quality: 90)
-{
-    PaddingPercent = 5,
-    Background = ImageBackground.From("FFFFFF"),
-};
+var finished = await client.ImageConversions.GetPreset(preset, cancellationToken)
+    .OnFailureCompensate(async error => error is NotFoundError
+        ? await client.ImageConversions.CreatePreset(preset, "Web thumbnail", thumbnail, cancellationToken)
+        : error)
+    .Bind(_ => client.ImageConversions.Upload(AssetContent.FromFile("files/shoe.tif"), "shoe.tif", cancellationToken))
+    .Bind(original => client.ImageConversions.Convert(original, preset, cancellationToken))
+    .Bind(id => WaitForJob(id));
 
-await client.ImageConversions.Upload(AssetContent.FromFile("files/shoe.tif"), "shoe.tif")
-    .Bind(id => client.ImageConversions.Convert(id, thumbnail)
-        .Tap(image => logger.LogInformation("Thumbnail at {Url}", image.Url))
-        .Bind(_ => client.ImageConversions.Convert(id, large)))
-    .Tap(image => logger.LogInformation("Large image at {Url}", image.Url))
-    .TapError(error => logger.LogWarning("Conversion failed: {Error}", error));
+if (finished.IsFailure)
+    logger.LogWarning("Couldn't convert shoe.tif: {Error}", finished.Error);
+else if (finished.Value.Status == ConversionJobStatus.Failed)
+    logger.LogWarning("The conversion failed: {Error}", finished.Value.Error.GetValueOrDefault());
+else
+{
+    var image = finished.Value.Image.Value;
+    using var http = new HttpClient();
+    await using var body = await http.GetStreamAsync(image.Url, cancellationToken);
+    await using var file = File.Create(Path.GetFileName(image.Filename));
+    await body.CopyToAsync(file, cancellationToken);
+}
+
+async Task<Result<ConversionJob, OcctooError>> WaitForJob(ConversionJobId id)
+{
+    ConversionJob? job = null;
+    do
+    {
+        await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+
+        var read = await client.ImageConversions.GetJob(id, cancellationToken);
+        if (read.IsFailure)
+        {
+            if (read.Error is not TransientError)
+                return read.Error;
+            continue;
+        }
+
+        job = read.Value;
+        logger.LogInformation("Job {Job}: {Status}, queue position {Position}", id, job.Status, job.Position);
+    }
+    while (job?.Status.GetValueOrDefault() is not (ConversionJobStatus.Completed or ConversionJobStatus.Failed));
+
+    return job;
+}
 ```
 
-`Upload` and `Convert` need a credential with `write:media`; see [authentication.md](authentication.md).
+Each pass waits a second, reads the job with `GetJob`, and logs its status and queue position. The wait ends when the job is `Completed` or `Failed`, or when a read fails with anything other than a `TransientError`, since reading again won't fix that. Cancel `cancellationToken` to stop a wait that never finishes. The download link is pre-signed, so a plain `HttpClient` can download it without an Occtoo credential.
+
+Runnable: [`examples/Occtoo.Sdk.Examples.ImageConversions`](../examples/Occtoo.Sdk.Examples.ImageConversions).
+
+The example needs a credential with `read:media` for `GetPreset` and `write:media` for `CreatePreset`, `Upload`, `Convert` and `GetJob`; see [authentication.md](authentication.md).
 
 ## Upload
 
@@ -37,11 +72,21 @@ The transfer isn't retried.
 
 ## Convert
 
-`Convert` takes the id and either an `ImageConversionParameters` or the id of one of your [presets](#presets), and returns a `ConvertedImage`: the download `Url`, its `ExpiresAt`, the `Filename`, the `ContentType` and the `Size` in bytes. Every call converts the original again and returns a fresh link.
+`Convert` takes the id and either an `ImageConversionParameters` or the id of one of your [presets](#presets), queues the conversion and returns its `ConversionJobId`. Read the result with [`GetJob`](#read-the-result). Every call queues a new conversion with its own output, even with the same parameters.
 
 ```csharp
-var image = await client.ImageConversions.Convert(id, "web-thumbnail");
+var large = new ImageConversionParameters(
+    ImageConversionMode.FillBackground, TargetSize: 2000, AspectRatio: "4:3", ImageOutputFormat.Jpg, Quality: 90)
+{
+    PaddingPercent = 5,
+    Background = ImageBackground.From("FFFFFF"),
+};
+
+var withParameters = await client.ImageConversions.Convert(id, large);
+var withPreset = await client.ImageConversions.Convert(id, "web-thumbnail");
 ```
+
+`Convert` fails right away when it can't queue the conversion or when Occtoo fails while queuing it: the credential is refused or lacks the scope, a parameter or the preset is refused, the original is 32 MiB or more, there's no original under the id or, with a preset, no preset under its id, or Occtoo returns a server error or times out (a call that fails this way isn't resent and may still have queued a conversion). See [What can go wrong](#what-can-go-wrong). An original Occtoo can't convert fails the job instead.
 
 | Parameter | Rule |
 |---|---|
@@ -61,6 +106,32 @@ The modes. An original smaller than the canvas is scaled up in every mode.
 - `Auto` crops when the image and the canvas have the same orientation, and fits otherwise.
 
 `ImageAspectRatio` and `ImageBackground` are value objects: `From` throws a `ValueObjectValidationException` for a malformed value and `TryFrom` reports it. `AspectRatio` takes a string literal directly. `Background` is a `Maybe<ImageBackground>`, so assign `ImageBackground.From("FFFFFF")`. Occtoo checks the numeric ranges and the padding rule.
+
+## Read the result
+
+`GetJob` takes the `ConversionJobId` that `Convert` returned, and returns a `ConversionJob`:
+
+| Field | What it holds |
+|---|---|
+| `Id` | The job's id |
+| `Status` | Where the conversion stands, a `Maybe<ConversionJobStatus>` (below) |
+| `Position` | While the job is `Queued`: roughly how many conversions are ahead of it, 0 meaning it's next. It's an estimate, 1000 means 1000 or more, and it can be absent even while queued. A `Maybe<int>` |
+| `QueuedAt` | When the job joined the queue, in UTC. After a failed attempt that Occtoo retries, it's when the job rejoins the queue, about a minute after the failure |
+| `Image` | Once the job is `Completed`: a `ConvertedImage` with the download `Url`, its `ExpiresAt`, the `Filename`, the `ContentType` and the `Size` in bytes |
+| `Error` | Once the job is `Failed`: Occtoo's message saying why, such as an original it can't convert |
+
+The statuses:
+
+- `Queued`: the conversion is waiting to run. A running job can go back to `Queued` when Occtoo retries it.
+- `Running`: the conversion is running.
+- `Completed`: the conversion finished and `Image` is ready to download. This is final.
+- `Failed`: the conversion failed and won't be retried. This is final.
+
+Read the job every second or two until it's `Completed` or `Failed`. How long that takes depends on how much Occtoo is converting at the time. A failed conversion is still a successful read: `GetJob` succeeds with `Status` `Failed` and the message in `Error`. A failed `Result` means the read itself failed.
+
+Every read of a completed job returns a new download link that lasts an hour, so read the job again when a link has expired. A job stays readable for at least a day after it finishes. Once Occtoo no longer keeps the result, or when no job has the id, `GetJob` fails with a `NotFoundError`.
+
+`Status` is read like every enum in the SDK: a status this SDK version doesn't know reads as absent, as on [asset states](assets.md#reading-state-afterwards). `Image` and `Error` are still filled in when Occtoo sends them.
 
 ## Presets
 
@@ -103,7 +174,8 @@ Reading presets needs `read:media`; creating, updating and deleting them needs `
 ## Lifetimes
 
 - The upload link lasts 1 hour.
-- Each download link lasts 1 hour.
+- Each download link lasts 1 hour. Every `GetJob` of a completed job returns a new one.
+- A job stays readable for at least a day after it finishes.
 - You can convert the original any number of times until Occtoo deletes it, a day after the upload.
 
 ## What can go wrong
@@ -112,10 +184,12 @@ Reading presets needs `read:media`; creating, updating and deleting them needs `
 |---|---|
 | The content's length is unknown, or the content is too large | `ValidationError`, before any bytes are sent |
 | A parameter breaks a rule | `ValidationError`, with `Failures` keyed `Parameters.TargetSize`, `Parameters.PaddingPercent`, `Parameters.Quality`, `Parameters.Mode` or `Parameters.OutputFormat` |
-| The original is too large, isn't an image Occtoo can convert, or the filename is refused | `ValidationError`, without `Failures` |
+| The original is 32 MiB or more, on `Convert`; or the filename is refused, on `Upload` | `ValidationError`, without `Failures` |
 | No original under the id: unknown, not uploaded yet, or already deleted; or, converting with a preset, no preset under its id. The error doesn't say which | `NotFoundError` |
-| The credential is refused, or lacks `write:media` | `AuthenticationError`, `ForbiddenError` |
-| The conversion ran over 25 seconds (`504`), or Occtoo failed | `ServerError` |
+| On `GetJob`, there's no job under the id, or the job's result is no longer kept | `NotFoundError` |
+| The conversion failed, for example because the original isn't an image Occtoo can convert | No error: `GetJob` succeeds with `Status` `Failed` and Occtoo's message in `Error` |
+| The credential is refused, or lacks `write:media`, which `Upload`, `Convert` and `GetJob` need | `AuthenticationError`, `ForbiddenError` |
+| Occtoo failed | `ServerError` |
 | Blob storage refused the bytes | As for an asset transfer: an expired upload link is an `AuthenticationError`, and the message carries storage's error code and request id |
 | A preset's id, display name or parameter breaks a rule | `ValidationError`, with `Failures` keyed `Id`, `DisplayName` or `Parameters.TargetSize` and the like |
 | A page limit outside 1 to 200, or a cursor Occtoo refuses | `ValidationError`; a refused cursor is keyed `after` |
@@ -123,4 +197,4 @@ Reading presets needs `read:media`; creating, updating and deleting them needs `
 | `CreatePreset` with an id that already exists, or `DeletePreset` while a card definition uses the preset | `ConflictError` |
 | The credential lacks `read:media` to read presets, or `write:media` to change them | `ForbiddenError` |
 
-The SDK doesn't resend the create request or `Convert` after a `5xx` or a timeout. See [errors.md](errors.md).
+The SDK doesn't resend the create request or `Convert` after a `5xx` or a timeout. Such a `Convert` may still have queued a conversion, and calling it again queues another. See [errors.md](errors.md).
