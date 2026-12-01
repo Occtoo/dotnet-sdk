@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v0.13.0](https://github.com/Occtoo/dotnet-sdk/compare/609c49c94450415246ec4f916b6f16aca46abe6f..v0.13.0) - 2026-12-01
+#### Features
+- ![BREAKING](https://img.shields.io/badge/BREAKING-red) (**image-conversions**) convert queues a job and GetJob reads its result (#19) - ([609c49c](https://github.com/Occtoo/dotnet-sdk/commit/609c49c94450415246ec4f916b6f16aca46abe6f)) - Patryk Kuszmar
+
+- - -
+
 ## [v0.10.0](https://github.com/Occtoo/dotnet-sdk/compare/748ad6c9abfa428c024204bebc0aa05c35de9608..v0.10.0) - 2026-11-17
 #### Features
 - (**image-conversions**) manage conversion presets and convert with one (#16) - ([748ad6c](https://github.com/Occtoo/dotnet-sdk/commit/748ad6c9abfa428c024204bebc0aa05c35de9608)) - Patryk Kuszmar
