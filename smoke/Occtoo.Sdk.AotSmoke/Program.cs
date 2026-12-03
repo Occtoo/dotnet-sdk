@@ -205,7 +205,7 @@ transport.Enqueue(HttpStatusCode.OK, $$"""
     {
       "initialized": {
         "logo": {
-          "uploadUrl": "https://tenant.blob.core.windows.net/media/logo.png?sig=abc",
+          "uploadUrl": "https://tenant.r2.cloudflarestorage.com/media/logo.png?X-Amz-Signature=abc",
           "expiresAt": "{{linkExpiresAt}}"
         }
       },
@@ -225,9 +225,8 @@ transport.Enqueue(HttpStatusCode.Created, "");
 var link = initialized.Value.Succeeded[AssetKey.From("logo")];
 var transferred = await client.Assets.Transfer(link, AssetContent.FromBytes("12345"u8.ToArray()));
 Check("bytes transferred against the signed URL", transferred is { IsSuccess: true, Value.Bytes: 5 });
-Check("the upload is a block blob with no Occtoo credential",
-    transport.LastHeaders.TryGetValue("x-ms-blob-type", out var blobType)
-    && blobType == "BlockBlob"
+Check("the upload is a plain PUT with no Occtoo credential",
+    !transport.LastHeaders.ContainsKey("x-ms-blob-type")
     && !transport.LastHeaders.ContainsKey("Authorization")
     && !transport.LastHeaders.ContainsKey("x-api-key"));
 
@@ -336,7 +335,7 @@ Check("ImageBackground rejects a color the API would reject", !ImageBackground.T
 transport.Enqueue(HttpStatusCode.Created, """
     {
       "id": "3f2b6c1e-8a4d-4c7b-9e2f-1a5b6c7d8e9f",
-      "uploadUrl": "https://tenant.blob.core.windows.net/conversions/shoe.tif?sig=abc",
+      "uploadUrl": "https://tenant.r2.cloudflarestorage.com/conversions/shoe.tif?X-Amz-Signature=abc",
       "uploadExpiresAt": "2099-01-01T00:00:00Z",
       "maxFileSize": 33554432
     }
@@ -346,9 +345,8 @@ transport.Enqueue(HttpStatusCode.Created, "");
 var uploaded = await client.ImageConversions.Upload(AssetContent.FromBytes("12345"u8.ToArray()), "shoe.tif");
 Check("image conversion created and its id parsed", uploaded is { IsSuccess: true }
     && uploaded.Value.Value == Guid.Parse("3f2b6c1e-8a4d-4c7b-9e2f-1a5b6c7d8e9f"));
-Check("the image upload is a block blob with no Occtoo credential",
-    transport.LastHeaders.TryGetValue("x-ms-blob-type", out var imageBlobType)
-    && imageBlobType == "BlockBlob"
+Check("the image upload is a plain PUT with no Occtoo credential",
+    !transport.LastHeaders.ContainsKey("x-ms-blob-type")
     && !transport.LastHeaders.ContainsKey("Authorization")
     && !transport.LastHeaders.ContainsKey("x-api-key"));
 
@@ -385,7 +383,7 @@ transport.Enqueue(HttpStatusCode.OK, """
       "position": null,
       "queuedAt": "2026-11-29T10:14:03.512417+00:00",
       "result": {
-        "url": "https://tenant.blob.core.windows.net/conversions/shoe.webp?sig=def",
+        "url": "https://tenant.r2.cloudflarestorage.com/conversions/shoe.webp?X-Amz-Signature=def",
         "expiresAt": "2099-01-01T01:00:00Z",
         "filename": "shoe.webp",
         "contentType": "image/webp",
@@ -404,7 +402,7 @@ Check("completed conversion job parsed with its status and converted image", job
         Status: { HasValue: true, Value: ConversionJobStatus.Completed },
         Image: { HasValue: true, Value: { Filename: "shoe.webp", ContentType: "image/webp", Size: 81234 } },
     },
-} && job.Value.Image.Value.Url.Host == "tenant.blob.core.windows.net");
+} && job.Value.Image.Value.Url.Host == "tenant.r2.cloudflarestorage.com");
 Check("completed conversion job parsed with its queue time and no position", job is { IsSuccess: true }
     && job.Value.Position.HasNoValue
     && job.Value.QueuedAt == new DateTimeOffset(2026, 11, 29, 10, 14, 3, 512, 417, TimeSpan.Zero)

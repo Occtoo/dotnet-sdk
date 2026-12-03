@@ -48,7 +48,7 @@ public class ImageConversionsClientTests
         var request = blob.Requests.Single();
         request.Method.ShouldBe(HttpMethod.Put);
         request.RequestUri!.ToString().ShouldBe(OriginalUrl);
-        request.Header("x-ms-blob-type").ShouldBe("BlockBlob");
+        request.Header("x-ms-blob-type").ShouldBeNull();
         request.Header("Authorization").ShouldBeNull();
         request.Header("x-api-key").ShouldBeNull();
         request.Body.ShouldBe("12345");

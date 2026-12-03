@@ -16,8 +16,8 @@ namespace Occtoo.Assets;
 /// <remarks>
 /// <para>
 /// An asset is a file stored in a Media data source: Occtoo creates the entry
-/// and signs a link, the bytes go straight to blob storage, and Occtoo then
-/// reads the blob back and makes a file of it. <see cref="Upload"/> does all
+/// and signs a link, the bytes go straight to object storage, and Occtoo then
+/// reads the file back and makes a file of it. <see cref="Upload"/> does all
 /// three and is the call to reach for; the steps underneath it are public for
 /// callers who have to drive them separately — a link handed to another
 /// process, a transfer that happens elsewhere, an upload resumed after a
@@ -230,15 +230,15 @@ public sealed partial class AssetsClient
     /// <param name="options">How to run the transfer; the defaults are fine.</param>
     /// <param name="cancellationToken">Cancels the transfer.</param>
     /// <returns>
-    /// What was moved, or why it was not. The request goes to blob storage
-    /// rather than to Occtoo, so its failures name storage's own error code and
-    /// request id; a link that has expired is an
+    /// What was moved, or why it was not. The request goes to object storage
+    /// rather than to Occtoo, so its failures carry storage's own error code and
+    /// ray id; a link that has expired is an
     /// <see cref="AuthenticationError"/>, and
     /// <see cref="RefreshUploadLinks"/> is what fixes it.
     /// </returns>
     /// <remarks>
     /// The transfer is a single request and cannot be resumed. The file's mime
-    /// type is not decided here — Occtoo reads it off the blob during
+    /// type is not decided here — Occtoo reads it off the bytes during
     /// <see cref="Complete"/>.
     /// </remarks>
     public async Task<Result<AssetTransfer, OcctooError>> Transfer(
@@ -288,7 +288,7 @@ public sealed partial class AssetsClient
     }
 
     /// <summary>
-    /// Tells Occtoo the bytes are in place, so it can read each blob back and
+    /// Tells Occtoo the bytes are in place, so it can read each file back and
     /// create the file.
     /// </summary>
     /// <param name="dataSourceId">The Media data source the assets belong to.</param>
@@ -296,7 +296,7 @@ public sealed partial class AssetsClient
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>
     /// The file Occtoo created per asset, and its reason for each asset it
-    /// could not complete. Completion is per asset, so one missing blob does
+    /// could not complete. Completion is per asset, so one missing upload does
     /// not sink the batch.
     /// </returns>
     public Task<Result<AssetBatch<AssetFileInfo>, OcctooError>> Complete(

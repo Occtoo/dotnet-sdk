@@ -269,7 +269,7 @@ public class ResilienceTests
             .Respond(HttpStatusCode.OK, """
                 {
                   "initialized": {
-                    "logo": { "uploadUrl": "https://tenant.blob.core.windows.net/media/logo.png?sig=abc", "expiresAt": "2099-01-01T00:00:00+00:00" }
+                    "logo": { "uploadUrl": "https://tenant.r2.cloudflarestorage.com/media/logo.png?X-Amz-Signature=abc", "expiresAt": "2099-01-01T00:00:00+00:00" }
                   },
                   "failed": {}
                 }

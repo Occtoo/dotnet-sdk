@@ -8,16 +8,16 @@ namespace Occtoo.Sdk.Tests.Assets;
 
 /// <summary>
 /// The scripted responses and the two-transport wiring every asset test works
-/// from: one stub for the Occtoo API, one for blob storage, neither of which
+/// from: one stub for the Occtoo API, one for object storage, neither of which
 /// reaches a real environment.
 /// </summary>
 internal static class AssetsTestSetup
 {
     internal static readonly SourceId Media = SourceId.From("media");
 
-    internal const string UploadUrl = "https://tenant.blob.core.windows.net/media/logo.png?sig=abc";
+    internal const string UploadUrl = "https://tenant.r2.cloudflarestorage.com/media/logo.png?X-Amz-Signature=abc";
 
-    internal const string RefreshedUploadUrl = "https://tenant.blob.core.windows.net/media/logo.png?sig=def";
+    internal const string RefreshedUploadUrl = "https://tenant.r2.cloudflarestorage.com/media/logo.png?X-Amz-Signature=def";
 
     /// <summary>
     /// Link expiry sits far in the future throughout: the SDK re-signs a link
@@ -132,11 +132,11 @@ internal static class AssetsTestSetup
             });
     }
 
-    /// <summary>A blob storage reply to a <c>Put Blob</c>.</summary>
+    /// <summary>Storage's reply to a presigned <c>PUT</c>.</summary>
     internal static StubHandler RespondCreated(this StubHandler handler) =>
         handler.Respond(_ => new HttpResponseMessage(HttpStatusCode.Created));
 
-    /// <summary>A blob storage failure, in storage's own vocabulary.</summary>
+    /// <summary>An R2 failure, in storage's own vocabulary.</summary>
     internal static StubHandler RespondStorageFailure(
         this StubHandler handler,
         HttpStatusCode status,
@@ -147,8 +147,7 @@ internal static class AssetsTestSetup
             {
                 Content = new StringContent($"<Error><Code>{errorCode}</Code></Error>"),
             };
-            response.Headers.TryAddWithoutValidation("x-ms-error-code", errorCode);
-            response.Headers.TryAddWithoutValidation("x-ms-request-id", "storage-request-1");
+            response.Headers.TryAddWithoutValidation("cf-ray", "storage-ray-1");
             return response;
         });
 }

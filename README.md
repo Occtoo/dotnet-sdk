@@ -259,11 +259,11 @@ Requires the `write:sources` scope. The legacy string-based import
 | `POST` | `/v1/assets/{dataSourceId}` | Create assets in a Media data source and sign an upload link per key |
 | `PUT` | `/v1/assets/{dataSourceId}` | Add or replace assets and sign an upload link per key |
 | `POST` | `/v1/assets/{dataSourceId}/uploadLinks` | Sign a fresh link for assets that are already initialized |
-| `POST` | `/v1/assets/{dataSourceId}/complete` | Read each uploaded blob back and create the file |
+| `POST` | `/v1/assets/{dataSourceId}/complete` | Read each uploaded file back and create the file |
 | `GET` `DELETE` | `/v1/assets/{dataSourceId}?key=…` | Read or delete up to 50 assets by key |
 
 Requires `write:media`, `write:sources` or `import-datasource`. The bytes go
-straight to Azure Blob Storage against a signed URL and never pass through
+straight to object storage (Cloudflare R2) against a signed URL and never pass through
 Occtoo.
 
 ### Image conversions
@@ -277,7 +277,7 @@ Occtoo.
 | `GET` `PUT` `DELETE` | `/v1/conversion-presets/{id}` | Read, replace, and delete a conversion preset |
 
 Reading presets needs `read:media`; everything else needs `write:media`. The
-original's bytes go straight to Azure Blob Storage against a signed URL and
+original's bytes go straight to object storage (Cloudflare R2) against a signed URL and
 never pass through Occtoo.
 
 ### Applications

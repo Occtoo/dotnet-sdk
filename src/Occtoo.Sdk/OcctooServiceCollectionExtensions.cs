@@ -19,7 +19,7 @@ public static class OcctooServiceCollectionExtensions
     /// <summary>
     /// The name of the <see cref="IHttpClientFactory"/> client
     /// <see cref="AddOcctooClient"/> sends asset uploads on. Configure it to put
-    /// a proxy or your own primary handler in front of blob storage; it
+    /// a proxy or your own primary handler in front of object storage; it
     /// deliberately carries no Occtoo authentication, and a retrying handler on
     /// it would replay a stream that has already been read.
     /// </summary>
