@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v0.13.1](https://github.com/Occtoo/dotnet-sdk/compare/920aea0d0832cc45be72837e534333b2546ccb9d..v0.13.1) - 2026-12-03
+#### Bug Fixes
+- (**uploads**) send bytes to R2 as a plain presigned PUT (#31) - ([920aea0](https://github.com/Occtoo/dotnet-sdk/commit/920aea0d0832cc45be72837e534333b2546ccb9d)) - Ihor Korotenko
+
+- - -
+
 ## [v0.13.0](https://github.com/Occtoo/dotnet-sdk/compare/609c49c94450415246ec4f916b6f16aca46abe6f..v0.13.0) - 2026-12-01
 #### Features
 - ![BREAKING](https://img.shields.io/badge/BREAKING-red) (**image-conversions**) convert queues a job and GetJob reads its result (#19) - ([609c49c](https://github.com/Occtoo/dotnet-sdk/commit/609c49c94450415246ec4f916b6f16aca46abe6f)) - Patryk Kuszmar
