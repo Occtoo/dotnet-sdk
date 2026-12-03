@@ -65,7 +65,7 @@ The example needs a credential with `read:media` for `GetPreset` and `write:medi
 1. works out the content's length, and fails with a `ValidationError` before any call if it can't;
 2. asks Occtoo for an upload link, which lasts 1 hour and comes with `maxFileSize`, the largest original Occtoo accepts;
 3. fails with a `ValidationError` naming both numbers if the content is `maxFileSize` bytes or more, before any bytes are sent;
-4. sends the bytes straight to Azure Blob Storage with a single `PUT` against the signed link, with no Occtoo credential;
+4. sends the bytes straight to object storage (Cloudflare R2) with a single `PUT` against the signed link, with no Occtoo credential;
 5. returns the `ImageConversionId` to convert with.
 
 The transfer isn't retried.
@@ -190,7 +190,7 @@ Reading presets needs `read:media`; creating, updating and deleting them needs `
 | The conversion failed, for example because the original isn't an image Occtoo can convert | No error: `GetJob` succeeds with `Status` `Failed` and Occtoo's message in `Error` |
 | The credential is refused, or lacks `write:media`, which `Upload`, `Convert` and `GetJob` need | `AuthenticationError`, `ForbiddenError` |
 | Occtoo failed | `ServerError` |
-| Blob storage refused the bytes | As for an asset transfer: an expired upload link is an `AuthenticationError`, and the message carries storage's error code and request id |
+| Storage refused the bytes | As for an asset transfer: an expired upload link is an `AuthenticationError`, and the message carries storage's error code and `cf-ray` id |
 | A preset's id, display name or parameter breaks a rule | `ValidationError`, with `Failures` keyed `Id`, `DisplayName` or `Parameters.TargetSize` and the like |
 | A page limit outside 1 to 200, or a cursor Occtoo refuses | `ValidationError`; a refused cursor is keyed `after` |
 | No preset under the id, on `GetPreset` or `UpdatePreset`; on `DeletePreset`, a change made at the same time interfered with the delete (check with `GetPreset`) | `NotFoundError` |

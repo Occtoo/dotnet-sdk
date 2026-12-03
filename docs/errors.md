@@ -105,11 +105,11 @@ Notes on individual types:
 - **`AssetRejectedError`** is one asset of a batch refused while the call as a
   whole succeeded — it carries Occtoo's own reason for that key. It appears in
   an `AssetUploadReport`; see [assets.md](assets.md).
-- **Blob storage failures** are not Occtoo responses, so they name the file and
-  carry storage's `x-ms-error-code` and `x-ms-request-id` instead of a
-  `traceId`. They cover asset transfers and image conversion uploads alike, and
-  land on the same types: an expired upload link is an `AuthenticationError`, a
-  busy account a `RateLimitError`.
+- **Storage failures** (the byte upload to R2) are not Occtoo responses, so
+  they name the file and carry storage's error code and `cf-ray` id instead of
+  a `traceId`. They cover asset transfers and image conversion uploads alike,
+  and land on the same types: an expired upload link is an
+  `AuthenticationError`, busy storage a `RateLimitError`.
 - Messages embed Occtoo's `requestId`/`traceId` when the response carried one —
   that is what a support ticket needs.
 

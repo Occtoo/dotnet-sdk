@@ -40,7 +40,7 @@ public sealed record OcctooClientOptions
     /// <remarks>
     /// <para>
     /// Do not give it an Occtoo credential, as a default header or an
-    /// authenticating handler. Uploads go to blob storage, and the signed URL
+    /// authenticating handler. Uploads go to object storage, and the signed URL
     /// is their only authorization.
     /// </para>
     /// <para>

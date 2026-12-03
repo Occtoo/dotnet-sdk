@@ -107,4 +107,4 @@ failed span followed by another.
 
 `upload image` covers the whole `ImageConversionsClient.Upload`: its child
 `request image conversion` is the call that signs the upload link, and the
-transfer to blob storage follows it under the same parent.
+transfer to object storage follows it under the same parent.

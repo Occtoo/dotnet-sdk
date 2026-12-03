@@ -9,9 +9,9 @@ internal static class ImageConversionsTestSetup
 {
     internal const string Id = "3f2b6c1e-8a4d-4c7b-9e2f-1a5b6c7d8e9f";
 
-    internal const string OriginalUrl = "https://tenant.blob.core.windows.net/conversions/shoe.tif?sig=abc";
+    internal const string OriginalUrl = "https://tenant.r2.cloudflarestorage.com/conversions/shoe.tif?X-Amz-Signature=abc";
 
-    internal const string DownloadUrl = "https://tenant.blob.core.windows.net/conversions/shoe.webp?sig=def";
+    internal const string DownloadUrl = "https://tenant.r2.cloudflarestorage.com/conversions/shoe.webp?X-Amz-Signature=def";
 
     internal const string DownloadExpiry = "2099-01-01T00:00:00+00:00";
 

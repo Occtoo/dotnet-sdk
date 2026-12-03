@@ -9,7 +9,7 @@ namespace Occtoo.Assets;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The length has to be known before the transfer starts: Azure Blob Storage
+/// The length has to be known before the transfer starts: storage
 /// rejects a chunked upload, so the SDK sends <c>Content-Length</c> and never
 /// buffers the content to discover it. A file, a buffer, a seekable stream and
 /// the stated-length overloads all satisfy that; a non-seekable stream with no
@@ -157,7 +157,7 @@ public abstract record AssetContent
             ({ HasValue: true } stated, _) => stated.Value,
             (_, true) => Content.Length - _origin,
             _ => new ValidationError(
-                "The stream cannot report how many bytes it holds, and Azure Blob Storage rejects an upload of "
+                "The stream cannot report how many bytes it holds, and storage rejects an upload of "
                 + "unknown length. Pass the length with AssetContent.FromStream(stream, length), or use "
                 + "AssetContent.FromFile or AssetContent.FromBytes."),
         };

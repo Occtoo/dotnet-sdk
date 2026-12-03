@@ -5,7 +5,7 @@ namespace Occtoo.Assets;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The URL points at Azure Blob Storage, not at Occtoo: it carries its own
+/// The URL points at object storage (Cloudflare R2), not at Occtoo: it carries its own
 /// authorization and must never be sent an Occtoo token.
 /// <see cref="AssetsClient.Transfer"/> uses a separate, unauthenticated
 /// <c>HttpClient</c> for exactly that reason.

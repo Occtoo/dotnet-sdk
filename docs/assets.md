@@ -1,6 +1,6 @@
 # Assets: uploading files
 
-`client.Assets` wraps `/v1/assets/{dataSourceId}` — the endpoints that put a file into a **Media** data source. An asset is one file: Occtoo creates the entry and signs an upload link, the bytes go straight from your process to Azure Blob Storage, and Occtoo then reads the blob back and makes a file of it.
+`client.Assets` wraps `/v1/assets/{dataSourceId}` — the endpoints that put a file into a **Media** data source. An asset is one file: Occtoo creates the entry and signs an upload link, the bytes go straight from your process to object storage (Cloudflare R2), and Occtoo then reads the file back and makes a file of it.
 
 ```csharp
 var report = await client.Assets.Upload(
@@ -173,7 +173,7 @@ The primitives are public, for callers who have to drive the sequence themselves
 | `Initialize` | Creates the assets, with any property values, and signs an upload link per key | 100 |
 | `Override` | Creates the assets that don't exist, deletes the files of the ones that do, sets any property values, and signs an upload link per key | 25 |
 | `Transfer` | Sends one asset's bytes to its link | — |
-| `Complete` | Tells Occtoo to read the blob back and create the file | 50 |
+| `Complete` | Tells Occtoo to read the file back and create the file | 50 |
 | `RefreshUploadLinks` | Signs a fresh link for assets that are already initialized | 50 |
 | `GetState` | Reads what Occtoo knows about the given keys | 50 |
 | `Delete` | Deletes the assets and the files behind them | 50 |
@@ -188,7 +188,7 @@ The ceilings are contract limits, not recommendations, so the SDK rejects an ove
 
 ## The transfer
 
-The bytes never pass through Occtoo. The upload link is a signed URL for the tenant's own storage account, and the SDK sends the bytes to it on a **separate, unauthenticated `HttpClient`** — an Occtoo token has no business leaving the process on a request to a third party.
+The bytes never pass through Occtoo. The upload link is a presigned URL for Occtoo's object storage (Cloudflare R2), and the SDK sends the bytes to it on a **separate, unauthenticated `HttpClient`** — an Occtoo token has no business leaving the process on a request to a third party.
 
 How you reach that client depends on how you registered the SDK. `AddOcctooClient` puts it under the named client `Occtoo.Uploads` (`OcctooServiceCollectionExtensions.UploadHttpClientName`), which you can configure with a proxy or your own primary handler. `AddKeyedOcctooClient` appends a suffix unique to that registration, so there is no name to configure — set `OcctooClientOptions.UploadHttpClient` instead, which is also how you supply the client without dependency injection at all.
 
@@ -208,9 +208,9 @@ Where the bytes come from is an `AssetContent`:
 | `AssetContent.FromStream(stream, length)` | the caller | only if the stream is seekable |
 | `AssetContent.From(open, length)` | the caller | yes — the delegate opens it again |
 
-The length has to be known before the transfer starts: with no `Content-Length` the request would be chunked, and Azure Blob Storage rejects that for an upload. A non-seekable stream with no stated length is refused before any bytes move — `Upload` fails with a `ValidationError` naming the overload to use, rather than throwing at the `AssetContent.FromStream` call itself. The SDK never buffers content to memory or to a temp file to discover its length.
+The length has to be known before the transfer starts: with no `Content-Length` the request would be chunked, and storage rejects that for an upload. A non-seekable stream with no stated length is refused before any bytes move — `Upload` fails with a `ValidationError` naming the overload to use, rather than throwing at the `AssetContent.FromStream` call itself. The SDK never buffers content to memory or to a temp file to discover its length.
 
-One upload carries at most 5000 MiB (`AssetsClient.MaxContentLength`), which is what a single request to blob storage accepts. The SDK checks it locally — finding out after transferring several gigabytes is the most expensive way to learn it.
+One upload carries at most 5000 MiB (`AssetsClient.MaxContentLength`), which is what a single request to storage accepts. The SDK checks it locally — finding out after transferring several gigabytes is the most expensive way to learn it.
 
 A transfer is one request and **cannot be resumed**. A link lives one hour; if it expires mid-transfer, the bytes start again against a fresh link.
 
@@ -249,7 +249,7 @@ Render from the progress reports, not from a poll. See [Reading state afterwards
 
 These endpoints answer in RFC 9457 problem details, same as everything else in the SDK. `ValidationError.Failures` carries Occtoo's per-field messages when the response has them, and every message ends with the `traceId` — that's what a support ticket starts from.
 
-A failed transfer is not an Occtoo response at all, so its errors name the asset and carry storage's own `x-ms-error-code` and `x-ms-request-id`: `Uploading 'logo.png' to blob storage failed: …`. An expired or invalid link is an `AuthenticationError` — `RefreshUploadLinks` is what fixes it, and `Upload` does that by itself.
+A failed transfer is not an Occtoo response at all, so its errors name the asset and carry storage's own error code and `cf-ray` id: `Uploading 'logo.png' to storage failed: …`. An expired or invalid link is an `AuthenticationError` — `RefreshUploadLinks` is what fixes it, and `Upload` does that by itself.
 
 A key that Occtoo refused inside a batch is an `AssetRejectedError` carrying Occtoo's reason ("Asset is not initialized", "Asset already completed — use PUT to replace the file"). Repeating the same call reproduces it; what fixes it depends on the reason. See [errors.md](errors.md).
 

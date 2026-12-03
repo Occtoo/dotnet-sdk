@@ -8,23 +8,18 @@ using Occtoo.Http.Internal;
 namespace Occtoo.Assets.Internal;
 
 /// <summary>
-/// The one request that moves an upload's bytes: a single <c>Put Blob</c>
-/// against the signed URL Occtoo handed out.
+/// The one request that moves an upload's bytes: a single presigned <c>PUT</c>
+/// against the object storage URL Occtoo handed out.
 /// </summary>
 /// <remarks>
 /// The URL carries its own authorization, so this runs on the client's
 /// unauthenticated upload transport — an Occtoo token must never reach a
-/// storage account. The upload is one request and is not resumable.
+/// storage. The upload is one request and is not resumable.
 /// </remarks>
 internal static class BlobTransfer
 {
-    /// <summary>Put Blob is only authorized for a block blob, and only says so through this header.</summary>
-    internal const string BlobTypeHeader = "x-ms-blob-type";
-
-    internal const string BlockBlob = "BlockBlob";
-
-    private const string ErrorCodeHeader = "x-ms-error-code";
-    private const string RequestIdHeader = "x-ms-request-id";
+    /// <summary>The id Cloudflare stamps on every R2 response; it is what an R2 support ticket starts from.</summary>
+    private const string RayIdHeader = "cf-ray";
     private const int MaxBodySnippet = 512;
 
     internal static async Task<UnitResult<OcctooError>> Put(
@@ -62,7 +57,6 @@ internal static class BlobTransfer
             : opened;
 
         using var request = new HttpRequestMessage(HttpMethod.Put, url);
-        request.Headers.TryAddWithoutValidation(BlobTypeHeader, BlockBlob);
         request.Content = new StreamContent(stream);
         // The stored mime type is Occtoo's reading of the bytes, not this
         // header — but a Content-Length is mandatory, because storage rejects a
@@ -98,20 +92,19 @@ internal static class BlobTransfer
     private static OcctooError Unreachable(OcctooError error, Uri url, string filename) => error switch
     {
         NetworkError => new NetworkError(
-            $"Uploading '{filename}' to blob storage failed: {url.Host} could not be reached."),
+            $"Uploading '{filename}' to storage failed: {url.Host} could not be reached."),
         TimeoutError => new TimeoutError(
-            $"Uploading '{filename}' to blob storage did not finish within the transfer timeout."),
+            $"Uploading '{filename}' to storage did not finish within the transfer timeout."),
         _ => error,
     };
 
     /// <summary>
-    /// Blob storage answers in its own vocabulary: the error code and request id
-    /// are what a storage support ticket starts from, and they are headers, so
-    /// no XML parser is needed to find them.
+    /// Storage answers in its own vocabulary: an S3 <c>&lt;Error&gt;</c> body
+    /// whose <c>Code</c> rides along in the snippet, and a ray id header.
     /// </summary>
     private static OcctooError Classify(HttpResponseMessage response, string filename, string body)
     {
-        var prefix = $"Uploading '{filename}' to blob storage failed";
+        var prefix = $"Uploading '{filename}' to storage failed";
         var detail = Describe(response, body);
 
         return response.StatusCode switch
@@ -119,7 +112,7 @@ internal static class BlobTransfer
             HttpStatusCode.Forbidden => new AuthenticationError(
                 $"{prefix}: the upload link has expired or is not valid. {detail}"),
             HttpStatusCode.NotFound => new NotFoundError(
-                $"{prefix}: the blob it points at no longer exists. {detail}"),
+                $"{prefix}: the object it points at no longer exists. {detail}"),
             HttpStatusCode.BadRequest => new UnexpectedError(
                 $"{prefix}: storage rejected the request the SDK built. {detail}",
                 (int)response.StatusCode),
@@ -127,7 +120,7 @@ internal static class BlobTransfer
             HttpStatusCode.RequestEntityTooLarge => new ValidationError(
                 $"{prefix}: the content is larger than storage accepts in one request. {detail}"),
             HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable => new RateLimitError(
-                $"{prefix}: the storage account is busy. {detail}",
+                $"{prefix}: storage is busy. {detail}",
                 OcctooApiErrors.RetryAfter(response)),
             >= HttpStatusCode.InternalServerError => new ServerError(
                 $"{prefix}: {detail}",
@@ -140,11 +133,8 @@ internal static class BlobTransfer
     {
         var description = $"Storage responded {(int)response.StatusCode}";
 
-        if (Header(response, ErrorCodeHeader) is { Length: > 0 } code)
-            description += $", {code}";
-
-        if (Header(response, RequestIdHeader) is { Length: > 0 } requestId)
-            description += $" (x-ms-request-id: {requestId})";
+        if (Header(response, RayIdHeader) is { Length: > 0 } rayId)
+            description += $" (cf-ray: {rayId})";
 
         return body is { Length: > 0 }
             ? $"{description}. {body}"
@@ -163,8 +153,8 @@ internal static class BlobTransfer
     /// <remarks>
     /// This is the one response the SDK reads straight off the network rather
     /// than from a buffer: it comes from a host that is not Occtoo, and it can
-    /// be happening on several transfers at once. A proxy in front of the
-    /// storage account answering a 403 with a page of HTML is not worth
+    /// be happening on several transfers at once. A proxy in front of
+    /// storage answering a 403 with a page of HTML is not worth
     /// reading, so the read stops at the snippet.
     /// </remarks>
     private static async Task<string> ReadSnippet(HttpResponseMessage response, CancellationToken cancellationToken)

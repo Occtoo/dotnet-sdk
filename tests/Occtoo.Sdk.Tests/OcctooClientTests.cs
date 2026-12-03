@@ -233,7 +233,7 @@ public class OcctooClientTests
         client.Dispose();
 
         var response = await uploadHttpClient.GetAsync(
-            new Uri("https://tenant.blob.core.windows.net/media/logo.png"),
+            new Uri("https://tenant.r2.cloudflarestorage.com/media/logo.png"),
             TestContext.Current.CancellationToken);
         response.Dispose();
 
@@ -253,7 +253,7 @@ public class OcctooClientTests
         };
 
         Should.Throw<InvalidOperationException>(() => new OcctooClient(httpClient, options))
-            .Message.ShouldContain("blob storage");
+            .Message.ShouldContain("object storage");
     }
 
     [Fact]
@@ -279,11 +279,11 @@ public class OcctooClientTests
         client.UploadHttpClient.Timeout.ShouldBe(Timeout.InfiniteTimeSpan);
 
         var response = await client.UploadHttpClient.GetAsync(
-            new Uri("https://tenant.blob.core.windows.net/media/logo.png"),
+            new Uri("https://tenant.r2.cloudflarestorage.com/media/logo.png"),
             TestContext.Current.CancellationToken);
         response.Dispose();
 
-        // The bytes go to a storage account: an Occtoo credential must not ride along.
+        // The bytes go to object storage: an Occtoo credential must not ride along.
         var request = transport.Requests.Single();
         request.Header("x-api-key").ShouldBeNull();
         request.Header("Authorization").ShouldBeNull();

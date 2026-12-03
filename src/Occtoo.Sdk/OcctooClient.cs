@@ -142,7 +142,7 @@ public sealed class OcctooClient : IDisposable
         {
             throw new InvalidOperationException(
                 $"{nameof(OcctooClientOptions.UploadHttpClient)} must not be the client Occtoo is called with: "
-                + "uploads go to blob storage and must carry no Occtoo credential.");
+                + "uploads go to object storage and must carry no Occtoo credential.");
         }
 
         Options = options;

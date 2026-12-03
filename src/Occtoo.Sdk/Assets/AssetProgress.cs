@@ -8,10 +8,10 @@ public enum AssetUploadStage
     /// <summary>Occtoo is being asked to create the asset and sign its upload link.</summary>
     Initializing,
 
-    /// <summary>The bytes are moving to blob storage.</summary>
+    /// <summary>The bytes are moving to object storage.</summary>
     Transferring,
 
-    /// <summary>Occtoo is being asked to read the blob back and create the file.</summary>
+    /// <summary>Occtoo is being asked to read the file back and create the file.</summary>
     Completing,
 
     /// <summary>The file exists.</summary>

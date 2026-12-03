@@ -18,7 +18,7 @@ public class AssetTransferTests
         DateTimeOffset.UtcNow.AddHours(1));
 
     [Fact]
-    public async Task The_bytes_go_to_the_signed_url_as_a_block_blob()
+    public async Task The_bytes_go_to_the_signed_url_as_a_plain_put()
     {
         using var api = new StubHandler();
         using var blob = new StubHandler().RespondCreated();
@@ -34,7 +34,7 @@ public class AssetTransferTests
         var request = blob.Requests.Single();
         request.Method.ShouldBe(HttpMethod.Put);
         request.RequestUri!.ToString().ShouldBe(UploadUrl);
-        request.Header("x-ms-blob-type").ShouldBe("BlockBlob");
+        request.Header("x-ms-blob-type").ShouldBeNull();
         request.Body.ShouldBe("12345");
         api.RequestCount.ShouldBe(0);
     }
@@ -51,7 +51,7 @@ public class AssetTransferTests
 
         var request = blob.Requests.Single();
 
-        // Without Content-Length the request would be chunked, which Put Blob rejects.
+        // Without Content-Length the request would be chunked, which storage rejects.
         request.ContentHeader("Content-Length").ShouldBe("5");
         request.ContentHeader("Content-Type").ShouldBe("application/octet-stream");
 
@@ -165,7 +165,7 @@ public class AssetTransferTests
         var error = result.Error.ShouldBeOfType<ServerError>();
         error.Message.ShouldContain("logo.png");
         error.Message.ShouldContain("InternalError");
-        error.Message.ShouldContain("storage-request-1");
+        error.Message.ShouldContain("storage-ray-1");
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public class AssetTransferTests
     {
         using var api = new StubHandler();
         using var blob = new StubHandler()
-            .RespondStorageFailure(HttpStatusCode.Forbidden, "AuthenticationFailed");
+            .RespondStorageFailure(HttpStatusCode.Forbidden, "AccessDenied");
         using var client = Client(api, blob);
 
         var result = await client.Assets.Transfer(
@@ -187,13 +187,13 @@ public class AssetTransferTests
     {
         using var api = new StubHandler();
         using var blob = new StubHandler()
-            .RespondStorageFailure(HttpStatusCode.BadRequest, "MissingRequiredHeader");
+            .RespondStorageFailure(HttpStatusCode.BadRequest, "InvalidArgument");
         using var client = Client(api, blob);
 
         var result = await client.Assets.Transfer(
             Link, AssetContent.FromBytes(Bytes), null, TestContext.Current.CancellationToken);
 
-        result.Error.ShouldBeOfType<UnexpectedError>().Message.ShouldContain("MissingRequiredHeader");
+        result.Error.ShouldBeOfType<UnexpectedError>().Message.ShouldContain("InvalidArgument");
     }
 
     [Fact]
