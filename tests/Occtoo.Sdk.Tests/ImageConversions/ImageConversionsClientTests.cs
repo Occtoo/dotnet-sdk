@@ -497,10 +497,22 @@ public class ImageConversionsClientTests
         result.Value.ShouldBe(new ConversionPreset(
             PresetId,
             "Web large",
+            Maybe<string>.None,
             Padded,
             2,
             DateTimeOffset.Parse(PresetCreatedAt, null),
             DateTimeOffset.Parse(PresetUpdatedAt, null)));
+    }
+
+    [Fact]
+    public async Task A_preset_response_maps_the_description()
+    {
+        using var api = new StubHandler().Respond(HttpStatusCode.OK, PresetBody(description: $"\"{PresetDescription}\""));
+        using var client = Client(api);
+
+        var result = await client.ImageConversions.GetPreset(PresetId, TestContext.Current.CancellationToken);
+
+        result.Value.Description.GetValueOrThrow().ShouldBe(PresetDescription);
     }
 
     [Fact]
@@ -543,7 +555,7 @@ public class ImageConversionsClientTests
         using var client = Client(api);
 
         await client.ImageConversions.CreatePreset(
-            PresetId, "Web large", Padded, TestContext.Current.CancellationToken);
+            PresetId, "Web large", Padded, cancellationToken: TestContext.Current.CancellationToken);
 
         var request = api.Requests.Single();
         request.Method.ShouldBe(HttpMethod.Post);
@@ -553,13 +565,26 @@ public class ImageConversionsClientTests
     }
 
     [Fact]
+    public async Task CreatePreset_posts_the_description()
+    {
+        using var api = new StubHandler().Respond(HttpStatusCode.Created, PresetBody());
+        using var client = Client(api);
+
+        await client.ImageConversions.CreatePreset(
+            PresetId, "Web large", Padded, PresetDescription, TestContext.Current.CancellationToken);
+
+        api.Requests.Single().Body.ShouldBe(
+            $$$"""{"id":"web-large","displayName":"Web large","description":"{{{PresetDescription}}}","parameters":{"mode":"FillBackground","targetSize":2000,"aspectRatio":"4:3","paddingPercent":5,"background":"FFFFFF","outputFormat":"Jpg","quality":90}}""");
+    }
+
+    [Fact]
     public async Task CreatePreset_returns_the_created_preset()
     {
         using var api = new StubHandler().Respond(HttpStatusCode.Created, PresetBody());
         using var client = Client(api);
 
         var result = await client.ImageConversions.CreatePreset(
-            PresetId, "Web large", Padded, TestContext.Current.CancellationToken);
+            PresetId, "Web large", Padded, cancellationToken: TestContext.Current.CancellationToken);
 
         result.Value.Parameters.GetValueOrThrow().ShouldBe(Padded);
     }
@@ -571,7 +596,7 @@ public class ImageConversionsClientTests
         using var client = Client(api);
 
         var result = await client.ImageConversions.CreatePreset(
-            PresetId, "Web large", Padded, TestContext.Current.CancellationToken);
+            PresetId, "Web large", Padded, cancellationToken: TestContext.Current.CancellationToken);
 
         result.Error.ShouldBeOfType<ConflictError>();
     }
@@ -583,7 +608,7 @@ public class ImageConversionsClientTests
         using var client = Client(api);
 
         var result = await client.ImageConversions.CreatePreset(
-            PresetId, "Web large", Padded, TestContext.Current.CancellationToken);
+            PresetId, "Web large", Padded, cancellationToken: TestContext.Current.CancellationToken);
 
         var error = result.Error.ShouldBeOfType<ValidationError>();
         error.Failures[DisplayNameKey].Single().ShouldContain("between 2 and 50");
@@ -596,7 +621,7 @@ public class ImageConversionsClientTests
         using var client = Client(api);
 
         await client.ImageConversions.UpdatePreset(
-            PresetId, "Web thumbnail", Thumbnail, TestContext.Current.CancellationToken);
+            PresetId, "Web thumbnail", Thumbnail, Maybe<string>.None, TestContext.Current.CancellationToken);
 
         var request = api.Requests.Single();
         request.Method.ShouldBe(HttpMethod.Put);
@@ -606,13 +631,26 @@ public class ImageConversionsClientTests
     }
 
     [Fact]
+    public async Task UpdatePreset_puts_the_description()
+    {
+        using var api = new StubHandler().Respond(HttpStatusCode.OK, PresetBody());
+        using var client = Client(api);
+
+        await client.ImageConversions.UpdatePreset(
+            PresetId, "Web thumbnail", Thumbnail, PresetDescription, TestContext.Current.CancellationToken);
+
+        api.Requests.Single().Body.ShouldBe(
+            $$$"""{"displayName":"Web thumbnail","description":"{{{PresetDescription}}}","parameters":{"mode":"Fit","targetSize":400,"aspectRatio":"1:1","outputFormat":"Webp","quality":80}}""");
+    }
+
+    [Fact]
     public async Task A_404_on_UpdatePreset_is_a_not_found_error()
     {
         using var api = new StubHandler().Respond(HttpStatusCode.NotFound, NotFoundBody);
         using var client = Client(api);
 
         var result = await client.ImageConversions.UpdatePreset(
-            PresetId, "Web large", Padded, TestContext.Current.CancellationToken);
+            PresetId, "Web large", Padded, Maybe<string>.None, TestContext.Current.CancellationToken);
 
         result.Error.ShouldBeOfType<NotFoundError>();
     }

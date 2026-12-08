@@ -61,15 +61,21 @@ internal sealed record ConversionJobDto
 internal sealed record CreateConversionPresetDto(
     string Id,
     string DisplayName,
+    string? Description,
     ImageConversionParametersDto Parameters);
 
-internal sealed record UpdateConversionPresetDto(string DisplayName, ImageConversionParametersDto Parameters);
+internal sealed record UpdateConversionPresetDto(
+    string DisplayName,
+    string? Description,
+    ImageConversionParametersDto Parameters);
 
 internal sealed record ConversionPresetDto
 {
     public string Id { get; init; } = "";
 
     public string DisplayName { get; init; } = "";
+
+    public string? Description { get; init; }
 
     public int Version { get; init; }
 

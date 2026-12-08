@@ -51,6 +51,7 @@ internal sealed class ConversionWorker(
                         _preset,
                         "SDK example thumbnail",
                         new ImageConversionParameters(ImageConversionMode.Fit, TargetSize: 400, AspectRatio: "1:1", ImageOutputFormat.Webp, Quality: 80),
+                        "Square WebP thumbnails, 400 px",
                         stoppingToken)
                     .Tap(created => logger.LogInformation("Created the conversion preset '{Preset}'", created.Id.Value))
                 : error);

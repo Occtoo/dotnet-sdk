@@ -9,7 +9,7 @@ var thumbnail = new ImageConversionParameters(
 
 var finished = await client.ImageConversions.GetPreset(preset, cancellationToken)
     .OnFailureCompensate(async error => error is NotFoundError
-        ? await client.ImageConversions.CreatePreset(preset, "Web thumbnail", thumbnail, cancellationToken)
+        ? await client.ImageConversions.CreatePreset(preset, "Web thumbnail", thumbnail, cancellationToken: cancellationToken)
         : error)
     .Bind(_ => client.ImageConversions.Upload(AssetContent.FromFile("files/shoe.tif"), "shoe.tif", cancellationToken))
     .Bind(original => client.ImageConversions.Convert(original, preset, cancellationToken))
@@ -138,12 +138,12 @@ Every read of a completed job returns a new download link that lasts an hour, so
 A preset is a named set of `ImageConversionParameters` stored in your tenant. `client.ImageConversions` lists, reads, creates, replaces and deletes them, and `Convert` takes a preset's id in place of the parameters (see [Convert](#convert)).
 
 ```csharp
-await client.ImageConversions.CreatePreset("web-thumbnail", "Web thumbnail", thumbnail)
+await client.ImageConversions.CreatePreset("web-thumbnail", "Web thumbnail", thumbnail, "Square thumbnails for product lists")
     .Ensure(
         preset => preset.Parameters.HasValue,
         new UnexpectedError("The preset uses a mode or an output format this SDK version doesn't know."))
     .Bind(preset => client.ImageConversions.UpdatePreset(
-        preset.Id, preset.DisplayName, preset.Parameters.Value with { Quality = 90 }))
+        preset.Id, preset.DisplayName, preset.Parameters.Value with { Quality = 90 }, preset.Description))
     .Tap(preset => logger.LogInformation("Preset {Id} is at version {Version}", preset.Id, preset.Version))
     .TapError(error => logger.LogWarning("Preset change failed: {Error}", error));
 
@@ -154,11 +154,13 @@ var page = await client.ImageConversions.ListPresets(new PageRequest { Limit = 1
 |---|---|
 | `ListPresets(page)` | Reads one page of presets, ordered by id. Follow `Next` while `HasMore` is true |
 | `GetPreset(id)` | Reads one preset |
-| `CreatePreset(id, displayName, parameters)` | Creates a preset and returns it |
-| `UpdatePreset(id, displayName, parameters)` | Replaces the display name and the parameters together, and returns the preset |
+| `CreatePreset(id, displayName, parameters, description)` | Creates a preset and returns it. The description is optional |
+| `UpdatePreset(id, displayName, parameters, description)` | Replaces the display name, the parameters and the description together, and returns the preset |
 | `DeletePreset(id)` | Deletes a preset. Deleting one that doesn't exist succeeds |
 
-A `ConversionPreset` carries its `Id`, `DisplayName`, `Parameters`, `Version`, `CreatedAt` and `UpdatedAt`. `Version` goes up when the parameters change. `Parameters` is a `Maybe<ImageConversionParameters>`: it's absent when Occtoo returns a mode or an output format this SDK version doesn't know.
+A `ConversionPreset` carries its `Id`, `DisplayName`, `Description`, `Parameters`, `Version`, `CreatedAt` and `UpdatedAt`. `Version` goes up when the parameters change. `Description` is a `Maybe<string>`, absent when the preset has none. `Parameters` is a `Maybe<ImageConversionParameters>`: it's absent when Occtoo returns a mode or an output format this SDK version doesn't know.
+
+`UpdatePreset` replaces the description too. To keep it, pass `preset.Description`, as the example above does.
 
 The rules for the inputs, checked by the value objects before any call:
 
@@ -166,6 +168,8 @@ The rules for the inputs, checked by the value objects before any call:
 - `ConversionPresetDisplayName`: 2 to 50 printable ASCII characters, not starting or ending with a space. Occtoo never trims a name.
 
 Both take a string literal directly. The parameters follow the same rules as for `Convert`.
+
+The description is optional and isn't checked before the call. Occtoo trims it and allows at most 500 characters; an empty or whitespace-only description is stored as none.
 
 A card definition can use a preset. While one does, `DeletePreset` fails with a `ConflictError`. If a change made at the same time interferes with the delete, it fails with a `NotFoundError`. `GetPreset` tells you whether the preset is still there.
 
@@ -191,7 +195,7 @@ Reading presets needs `read:media`; creating, updating and deleting them needs `
 | The credential is refused, or lacks `write:media`, which `Upload`, `Convert` and `GetJob` need | `AuthenticationError`, `ForbiddenError` |
 | Occtoo failed | `ServerError` |
 | Storage refused the bytes | As for an asset transfer: an expired upload link is an `AuthenticationError`, and the message carries storage's error code and `cf-ray` id |
-| A preset's id, display name or parameter breaks a rule | `ValidationError`, with `Failures` keyed `Id`, `DisplayName` or `Parameters.TargetSize` and the like |
+| A preset's id, display name, description or parameter breaks a rule | `ValidationError`, with `Failures` keyed `Id`, `DisplayName`, `Description` or `Parameters.TargetSize` and the like |
 | A page limit outside 1 to 200, or a cursor Occtoo refuses | `ValidationError`; a refused cursor is keyed `after` |
 | No preset under the id, on `GetPreset` or `UpdatePreset`; on `DeletePreset`, a change made at the same time interfered with the delete (check with `GetPreset`) | `NotFoundError` |
 | `CreatePreset` with an id that already exists, or `DeletePreset` while a card definition uses the preset | `ConflictError` |
