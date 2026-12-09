@@ -132,14 +132,19 @@ internal static class ImageConversionsTestSetup
         }
         """;
 
+    internal const string PresetDescription = "Large images for product pages";
+
     /// <summary>
     /// A preset holding <see cref="Padded"/>, with <paramref name="mode"/> and
-    /// <paramref name="aspectRatio"/> in place of its own.
+    /// <paramref name="aspectRatio"/> in place of its own, and
+    /// <paramref name="description"/> as raw JSON. A null
+    /// <paramref name="description"/> leaves the field out.
     /// </summary>
-    internal static string PresetBody(string mode = "FillBackground", string aspectRatio = "4:3") => $$"""
+    internal static string PresetBody(string mode = "FillBackground", string aspectRatio = "4:3", string? description = null) => $$"""
         {
           "id": "{{PresetIdValue}}",
           "displayName": "Web large",
+          {{(description is null ? "" : $"\"description\": {description},")}}
           "version": 2,
           "parameters": {
             "mode": "{{mode}}",

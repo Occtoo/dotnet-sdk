@@ -356,6 +356,7 @@ public sealed class ImageConversionsClient
     /// <param name="id">The new preset's id. It can't change later.</param>
     /// <param name="displayName">The new preset's display name.</param>
     /// <param name="parameters">How the preset converts an image.</param>
+    /// <param name="description">The new preset's description. None when omitted.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>
     /// The created preset, or why the create failed:
@@ -363,7 +364,7 @@ public sealed class ImageConversionsClient
     /// <item><description>
     /// <see cref="ValidationError"/>: a value Occtoo refuses, keyed in
     /// <see cref="ValidationError.Failures"/> as <c>Id</c>,
-    /// <c>DisplayName</c> or a parameter's name, such as
+    /// <c>DisplayName</c>, <c>Description</c> or a parameter's name, such as
     /// <c>Parameters.TargetSize</c>.
     /// </description></item>
     /// <item><description>
@@ -382,6 +383,7 @@ public sealed class ImageConversionsClient
         ConversionPresetId id,
         ConversionPresetDisplayName displayName,
         ImageConversionParameters parameters,
+        Maybe<string> description = default,
         CancellationToken cancellationToken = default)
     {
         if (parameters is null)
@@ -394,7 +396,7 @@ public sealed class ImageConversionsClient
                 OcctooTransport.Request(
                     HttpMethod.Post,
                     PresetsUri,
-                    new(id.Value, displayName.Value, ToParametersDto(parameters)),
+                    new(id.Value, displayName.Value, description.GetValueOrDefault(), ToParametersDto(parameters)),
                     ImageConversionsJsonContext.Default.CreateConversionPresetDto),
                 CreatePresetOperation,
                 ImageConversionsJsonContext.Default.ConversionPresetDto,
@@ -405,19 +407,25 @@ public sealed class ImageConversionsClient
     }
 
     /// <summary>
-    /// Replaces a conversion preset's display name and parameters.
+    /// Replaces a conversion preset's display name, parameters and description.
     /// </summary>
     /// <param name="id">The preset's id.</param>
     /// <param name="displayName">The preset's new display name.</param>
     /// <param name="parameters">How the preset converts an image from now on.</param>
+    /// <param name="description">
+    /// The preset's new description. <c>None</c>, empty or whitespace clears
+    /// it; pass the <see cref="ConversionPreset.Description"/> you read to
+    /// keep it.
+    /// </param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>
     /// The updated preset, or why the update failed:
     /// <list type="bullet">
     /// <item><description>
     /// <see cref="ValidationError"/>: a value Occtoo refuses, keyed in
-    /// <see cref="ValidationError.Failures"/> as <c>DisplayName</c> or a
-    /// parameter's name, such as <c>Parameters.TargetSize</c>.
+    /// <see cref="ValidationError.Failures"/> as <c>DisplayName</c>,
+    /// <c>Description</c> or a parameter's name, such as
+    /// <c>Parameters.TargetSize</c>.
     /// </description></item>
     /// <item><description>
     /// <see cref="NotFoundError"/>: no preset has the id.
@@ -435,6 +443,7 @@ public sealed class ImageConversionsClient
         ConversionPresetId id,
         ConversionPresetDisplayName displayName,
         ImageConversionParameters parameters,
+        Maybe<string> description,
         CancellationToken cancellationToken = default)
     {
         if (parameters is null)
@@ -447,7 +456,7 @@ public sealed class ImageConversionsClient
                 OcctooTransport.Request(
                     HttpMethod.Put,
                     PresetUri(id),
-                    new(displayName.Value, ToParametersDto(parameters)),
+                    new(displayName.Value, description.GetValueOrDefault(), ToParametersDto(parameters)),
                     ImageConversionsJsonContext.Default.UpdateConversionPresetDto),
                 UpdatePresetOperation,
                 ImageConversionsJsonContext.Default.ConversionPresetDto,
@@ -564,6 +573,7 @@ public sealed class ImageConversionsClient
         return new ConversionPreset(
             ConversionPresetId.From(preset.Id),
             preset.DisplayName,
+            preset.Description is { Length: > 0 } description ? Maybe.From(description) : Maybe<string>.None,
             Enums.Read<ImageConversionMode>(parameters.Mode)
                 .Bind(mode => Enums.Read<ImageOutputFormat>(parameters.OutputFormat)
                     .Map(outputFormat => new ImageConversionParameters(

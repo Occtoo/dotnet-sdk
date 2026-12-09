@@ -7,6 +7,7 @@ namespace Occtoo.ImageConversions;
 /// </summary>
 /// <param name="Id">The preset's id.</param>
 /// <param name="DisplayName">The preset's display name.</param>
+/// <param name="Description">The preset's description. Absent when it has none.</param>
 /// <param name="Parameters">
 /// How the preset converts an image. Absent when Occtoo returns a mode or an
 /// output format this SDK version doesn't know.
@@ -17,6 +18,7 @@ namespace Occtoo.ImageConversions;
 public sealed record ConversionPreset(
     ConversionPresetId Id,
     string DisplayName,
+    Maybe<string> Description,
     Maybe<ImageConversionParameters> Parameters,
     int Version,
     DateTimeOffset CreatedAt,
