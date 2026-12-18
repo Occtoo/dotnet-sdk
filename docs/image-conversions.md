@@ -4,8 +4,11 @@
 
 ```csharp
 ConversionPresetId preset = "web-thumbnail";
-var thumbnail = new ImageConversionParameters(
-    ImageConversionMode.Fit, TargetSize: 400, AspectRatio: "1:1", ImageOutputFormat.Webp, Quality: 80);
+var thumbnail = new ImageConversionParameters(ImageConversionMode.Fit, ImageOutputFormat.Webp, Quality: 80)
+{
+    TargetSize = 400,
+    AspectRatio = ImageAspectRatio.From("1:1"),
+};
 
 var finished = await client.ImageConversions.GetPreset(preset, cancellationToken)
     .OnFailureCompensate(async error => error is NotFoundError
@@ -75,14 +78,23 @@ The transfer isn't retried.
 `Convert` takes the id and either an `ImageConversionParameters` or the id of one of your [presets](#presets), queues the conversion and returns its `ConversionJobId`. Read the result with [`GetJob`](#read-the-result). Every call queues a new conversion with its own output, even with the same parameters.
 
 ```csharp
-var large = new ImageConversionParameters(
-    ImageConversionMode.FillBackground, TargetSize: 2000, AspectRatio: "4:3", ImageOutputFormat.Jpg, Quality: 90)
+var large = new ImageConversionParameters(ImageConversionMode.FillBackground, ImageOutputFormat.Jpg, Quality: 90)
 {
+    TargetSize = 2000,
+    AspectRatio = ImageAspectRatio.From("4:3"),
     PaddingPercent = 5,
     Background = ImageBackground.From("FFFFFF"),
 };
 
+var trimmed = new ImageConversionParameters(ImageConversionMode.Fit, ImageOutputFormat.Jpg, Quality: 90)
+{
+    TargetSize = 4000,
+    Trim = true,
+    MinimumSize = 1200,
+};
+
 var withParameters = await client.ImageConversions.Convert(id, large);
+var withTrim = await client.ImageConversions.Convert(id, trimmed);
 var withPreset = await client.ImageConversions.Convert(id, "web-thumbnail");
 ```
 
@@ -91,21 +103,28 @@ var withPreset = await client.ImageConversions.Convert(id, "web-thumbnail");
 | Parameter | Rule |
 |---|---|
 | `Mode` | `Fit`, `FillBackground`, `Crop` or `Auto` (below) |
-| `TargetSize` | The canvas's longer side in pixels, 1 to 8000 |
-| `AspectRatio` | The canvas's shape as `width:height`, each side a whole number from 1 to 100 without leading zeros, such as `4:3` |
 | `OutputFormat` | `Jpg`, `Png` or `Webp` |
-| `Quality` | The encoding quality, 1 to 100 |
-| `PaddingPercent` | Optional. The padding on each side as a percentage of `TargetSize`, 0 to 49. Required with `FillBackground`, not allowed with any other mode |
-| `Background` | Optional. The color behind transparent areas and padding, six hex digits in either case without `#`, such as `FFFFFF` |
+| `Quality` | The encoding quality, 1 to 100. A PNG at 100 is lossless. Below 100 a PNG is reduced to at most 256 colors |
+| `TargetSize` | Optional. The canvas's longer side in pixels, 1 to 8000; the shorter side follows `AspectRatio`. Left out, the image isn't scaled. Required with `Crop` and `Auto` |
+| `AspectRatio` | The canvas's shape as `width:height`, each side a whole number from 1 to 100 without leading zeros, such as `4:3`. Required with `FillBackground`, `Crop` and `Auto`. Optional with `Fit`, where it's `1:1` when left out (a preset reads it back as `1:1`) and has no effect without `TargetSize` |
+| `PaddingPercent` | The padding on each side as a percentage of the image's longer side, 0 to 100. Required with `FillBackground`, not allowed with any other mode |
+| `Background` | Optional. The color of the area added around the image and behind transparent areas, six hex digits in either case without `#`, such as `FFFFFF`. Left out, `FillBackground` fills the added area with the image's own background: transparent if the image has transparency, otherwise the color of its top-left pixel. A JPEG of an image with transparency is flattened onto white |
+| `Enlarge` | Whether an original smaller than the canvas is scaled up. Needs `TargetSize`. False by default |
+| `Trim` | Whether the image is trimmed. An image with transparency loses the fully transparent rows and columns at its edges; any other image loses the edge rows and columns whose pixels all exactly match its top-left pixel. `Fit` trims after scaling, the other modes before, so the canvas, the scale and the padding follow the trimmed image. False by default |
+| `MinimumSize` | Optional. The smallest shorter side the converted image may have, in pixels, 1 to 8000. When it would be smaller, the job fails. With `TargetSize`, at most the canvas's shorter side. Not allowed with `FillBackground` together with `TargetSize`, nor with `Crop` together with `Enlarge` |
+| `Metadata` | Which metadata of the original the converted image keeps. `Copyright`, the default, keeps only the copyright and author fields of EXIF and XMP, and those of IPTC in a JPEG. `None` keeps none |
+| `ColorProfile` | Which color profile the converted image embeds. `None`, the default, embeds none, and software that reads the image treats it as sRGB. `Srgb` embeds an sRGB ICC profile, also with `Metadata` `None` |
 
-The modes. An original smaller than the canvas is scaled up in every mode.
+An original smaller than the canvas is scaled up only with `Enlarge`. The modes:
 
-- `Fit` scales the image to fit inside the canvas, keeping its proportions. One side can come out shorter than the canvas.
-- `FillBackground` fits the image inside the canvas less the padding, then fills the rest with the background. The result is exactly the canvas size.
-- `Crop` scales the image to cover the canvas and crops what overflows, keeping the center.
-- `Auto` crops when the image and the canvas have the same orientation, and fits otherwise.
+- `Fit` scales the image to fit inside the canvas, keeping its proportions. One side can come out shorter than the canvas. Without `TargetSize`, the image keeps its own size.
+- `FillBackground` scales the image to fit inside the canvas with its padding around it, then fills the rest with the background. The result is exactly the canvas size. Without `TargetSize`, the image keeps its own size and the canvas is the smallest one of the aspect ratio that holds it and its padding.
+- `Crop` scales the image to cover the canvas and crops what overflows, keeping the center. Without `Enlarge`, an image that doesn't cover the canvas isn't scaled: the output is the largest area of the canvas's shape that fits in it, cut from the center, so it's smaller than the canvas.
+- `Auto` crops when the image and the canvas have the same orientation, and fits otherwise. Without `Enlarge`, an image that's cropped and doesn't cover the canvas comes out smaller than the canvas, in the canvas's shape.
 
-`ImageAspectRatio` and `ImageBackground` are value objects: `From` throws a `ValueObjectValidationException` for a malformed value and `TryFrom` reports it. `AspectRatio` takes a string literal directly. `Background` is a `Maybe<ImageBackground>`, so assign `ImageBackground.From("FFFFFF")`. Occtoo checks the numeric ranges and the padding rule.
+The converted image is always 8-bit sRGB, whatever `ColorProfile` embeds.
+
+`ImageAspectRatio` and `ImageBackground` are value objects: `From` throws a `ValueObjectValidationException` for a malformed value and `TryFrom` reports it. `AspectRatio` and `Background` are `Maybe` values, so assign `ImageAspectRatio.From("4:3")` and `ImageBackground.From("FFFFFF")`. Occtoo checks the ranges and the rules between settings, and refuses a broken one with a `ValidationError` keyed by the parameter, such as `Parameters.MinimumSize`.
 
 ## Read the result
 
@@ -141,7 +160,7 @@ A preset is a named set of `ImageConversionParameters` stored in your tenant. `c
 await client.ImageConversions.CreatePreset("web-thumbnail", "Web thumbnail", thumbnail, "Square thumbnails for product lists")
     .Ensure(
         preset => preset.Parameters.HasValue,
-        new UnexpectedError("The preset uses a mode or an output format this SDK version doesn't know."))
+        new UnexpectedError("The preset uses a mode, output format, metadata or color profile this SDK version doesn't know."))
     .Bind(preset => client.ImageConversions.UpdatePreset(
         preset.Id, preset.DisplayName, preset.Parameters.Value with { Quality = 90 }, preset.Description))
     .Tap(preset => logger.LogInformation("Preset {Id} is at version {Version}", preset.Id, preset.Version))
@@ -158,7 +177,7 @@ var page = await client.ImageConversions.ListPresets(new PageRequest { Limit = 1
 | `UpdatePreset(id, displayName, parameters, description)` | Replaces the display name, the parameters and the description together, and returns the preset |
 | `DeletePreset(id)` | Deletes a preset. Deleting one that doesn't exist succeeds |
 
-A `ConversionPreset` carries its `Id`, `DisplayName`, `Description`, `Parameters`, `Version`, `CreatedAt` and `UpdatedAt`. `Version` goes up when the parameters change. `Description` is a `Maybe<string>`, absent when the preset has none. `Parameters` is a `Maybe<ImageConversionParameters>`: it's absent when Occtoo returns a mode or an output format this SDK version doesn't know.
+A `ConversionPreset` carries its `Id`, `DisplayName`, `Description`, `Parameters`, `Version`, `CreatedAt` and `UpdatedAt`. `Version` goes up when the parameters change. `Description` is a `Maybe<string>`, absent when the preset has none. `Parameters` is a `Maybe<ImageConversionParameters>`: it's absent when Occtoo returns a mode, output format, metadata or color profile this SDK version doesn't know.
 
 `UpdatePreset` replaces the description too. To keep it, pass `preset.Description`, as the example above does.
 
@@ -187,11 +206,11 @@ Reading presets needs `read:media`; creating, updating and deleting them needs `
 | Failure | Error |
 |---|---|
 | The content's length is unknown, or the content is too large | `ValidationError`, before any bytes are sent |
-| A parameter breaks a rule | `ValidationError`, with `Failures` keyed `Parameters.TargetSize`, `Parameters.PaddingPercent`, `Parameters.Quality`, `Parameters.Mode` or `Parameters.OutputFormat` |
+| A parameter breaks a rule, the mode requires one that's left out, or two settings can't be combined | `ValidationError`, with `Failures` keyed by the parameter, such as `Parameters.TargetSize`, `Parameters.AspectRatio`, `Parameters.PaddingPercent`, `Parameters.Quality`, `Parameters.MinimumSize` or `Parameters.Enlarge` |
 | The original is 32 MiB or more, on `Convert`; or the filename is refused, on `Upload` | `ValidationError`, without `Failures` |
 | No original under the id: unknown, not uploaded yet, or already deleted; or, converting with a preset, no preset under its id. The error doesn't say which | `NotFoundError` |
 | On `GetJob`, there's no job under the id, or the job's result is no longer kept | `NotFoundError` |
-| The conversion failed, for example because the original isn't an image Occtoo can convert | No error: `GetJob` succeeds with `Status` `Failed` and Occtoo's message in `Error` |
+| The conversion failed, for example because the original isn't an image Occtoo can convert, or the result would be smaller than `MinimumSize` | No error: `GetJob` succeeds with `Status` `Failed` and Occtoo's message in `Error` |
 | The credential is refused, or lacks `write:media`, which `Upload`, `Convert` and `GetJob` need | `AuthenticationError`, `ForbiddenError` |
 | Occtoo failed | `ServerError` |
 | Storage refused the bytes | As for an asset transfer: an expired upload link is an `AuthenticationError`, and the message carries storage's error code and `cf-ray` id |
