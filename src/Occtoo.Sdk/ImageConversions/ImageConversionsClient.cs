@@ -591,21 +591,25 @@ public sealed class ImageConversionsClient
             preset.DisplayName,
             preset.Description is { Length: > 0 } description ? Maybe.From(description) : Maybe<string>.None,
             Enums.Read<ImageConversionMode>(parameters.Mode)
-                .Bind(mode => Enums.Read<ImageOutputFormat>(parameters.OutputFormat)
-                    .Bind(outputFormat => Enums.Read<ImageMetadata>(parameters.Metadata)
-                        .Bind(metadata => Enums.Read<ImageColorProfile>(parameters.ColorProfile)
-                            .Map(colorProfile => new ImageConversionParameters(mode, outputFormat, parameters.Quality)
-                            {
-                                TargetSize = parameters.TargetSize is { } targetSize ? Maybe.From(targetSize) : Maybe<int>.None,
-                                AspectRatio = aspectRatio,
-                                PaddingPercent = parameters.PaddingPercent is { } padding ? Maybe.From(padding) : Maybe<int>.None,
-                                Background = background,
-                                Enlarge = parameters.Enlarge,
-                                Trim = parameters.Trim,
-                                MinimumSize = parameters.MinimumSize is { } minimumSize ? Maybe.From(minimumSize) : Maybe<int>.None,
-                                Metadata = metadata,
-                                ColorProfile = colorProfile,
-                            })))),
+                .Bind(
+                    mode => Enums.Read<ImageOutputFormat>(parameters.OutputFormat)
+                        .Bind(
+                            outputFormat => Enums.Read<ImageMetadata>(parameters.Metadata)
+                                .Bind(
+                                    metadata => Enums.Read<ImageColorProfile>(parameters.ColorProfile)
+                                        .Map(
+                                            colorProfile => new ImageConversionParameters(mode, outputFormat, parameters.Quality)
+                                            {
+                                                TargetSize = parameters.TargetSize is { } targetSize ? Maybe.From(targetSize) : Maybe<int>.None,
+                                                AspectRatio = aspectRatio,
+                                                PaddingPercent = parameters.PaddingPercent is { } padding ? Maybe.From(padding) : Maybe<int>.None,
+                                                Background = background,
+                                                Enlarge = parameters.Enlarge,
+                                                Trim = parameters.Trim,
+                                                MinimumSize = parameters.MinimumSize is { } minimumSize ? Maybe.From(minimumSize) : Maybe<int>.None,
+                                                Metadata = metadata,
+                                                ColorProfile = colorProfile,
+                                            })))),
             preset.Version,
             preset.CreatedAt,
             preset.UpdatedAt);
