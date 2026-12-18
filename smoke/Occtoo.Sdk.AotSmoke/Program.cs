@@ -369,12 +369,22 @@ var queued = await client.ImageConversions.Convert(
         AspectRatio = ImageAspectRatio.From("4:3"),
         PaddingPercent = 5,
         Background = ImageBackground.From("FFFFFF"),
+        Enlarge = true,
+        Trim = true,
+        MinimumSize = 1200,
+        Metadata = ImageMetadata.None,
+        ColorProfile = ImageColorProfile.Srgb,
     });
 Check("convert body carries the enum names and the value objects as strings", transport.LastBody is { } convert
     && convert.Contains("\"mode\":\"FillBackground\"")
     && convert.Contains("\"outputFormat\":\"Webp\"")
     && convert.Contains("\"aspectRatio\":\"4:3\"")
-    && convert.Contains("\"background\":\"FFFFFF\""));
+    && convert.Contains("\"background\":\"FFFFFF\"")
+    && convert.Contains("\"enlarge\":true")
+    && convert.Contains("\"trim\":true")
+    && convert.Contains("\"minimumSize\":1200")
+    && convert.Contains("\"metadata\":\"None\"")
+    && convert.Contains("\"colorProfile\":\"Srgb\""));
 Check("conversion job id parsed", queued is { IsSuccess: true }
     && queued.Value.Value == Guid.Parse("0193a5c4-7e1f-7b2a-9c3d-4e5f60718293"));
 

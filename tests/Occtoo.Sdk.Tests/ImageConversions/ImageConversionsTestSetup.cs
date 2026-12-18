@@ -33,6 +33,17 @@ internal static class ImageConversionsTestSetup
             Background = ImageBackground.From("FFFFFF"),
         };
 
+    internal static readonly ImageConversionParameters Packshot =
+        new(ImageConversionMode.Fit, ImageOutputFormat.Png, 100)
+        {
+            TargetSize = 4000,
+            Enlarge = true,
+            Trim = true,
+            MinimumSize = 1200,
+            Metadata = ImageMetadata.None,
+            ColorProfile = ImageColorProfile.Srgb,
+        };
+
     internal const string JobIdValue = "0193a5c4-7e1f-7b2a-9c3d-4e5f60718293";
 
     internal static readonly ConversionJobId JobId = ConversionJobId.From(Guid.Parse(JobIdValue));
@@ -141,9 +152,9 @@ internal static class ImageConversionsTestSetup
     internal const string PresetDescription = "Large images for product pages";
 
     /// <summary>
-    /// A preset holding <see cref="Padded"/>, with <paramref name="mode"/>,
-    /// <paramref name="targetSize"/> and <paramref name="aspectRatio"/> in
-    /// place of its own. <paramref name="targetSize"/> and
+    /// A preset holding <see cref="Padded"/>, with the given values in place
+    /// of its own. <paramref name="targetSize"/>, <paramref name="enlarge"/>,
+    /// <paramref name="trim"/>, <paramref name="minimumSize"/> and
     /// <paramref name="description"/> are raw JSON; a null
     /// <paramref name="description"/> leaves the field out.
     /// </summary>
@@ -151,6 +162,11 @@ internal static class ImageConversionsTestSetup
         string mode = "FillBackground",
         string targetSize = "2000",
         string aspectRatio = "4:3",
+        string enlarge = "false",
+        string trim = "false",
+        string minimumSize = "null",
+        string metadata = "Copyright",
+        string colorProfile = "None",
         string? description = null) => $$"""
         {
           "id": "{{PresetIdValue}}",
@@ -164,7 +180,12 @@ internal static class ImageConversionsTestSetup
             "paddingPercent": 5,
             "background": "FFFFFF",
             "outputFormat": "Jpg",
-            "quality": 90
+            "quality": 90,
+            "enlarge": {{enlarge}},
+            "trim": {{trim}},
+            "minimumSize": {{minimumSize}},
+            "metadata": "{{metadata}}",
+            "colorProfile": "{{colorProfile}}"
           },
           "createdAt": "{{PresetCreatedAt}}",
           "updatedAt": "{{PresetUpdatedAt}}"

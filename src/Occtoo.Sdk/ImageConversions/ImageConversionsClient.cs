@@ -139,7 +139,9 @@ public sealed class ImageConversionsClient
     /// <see cref="ValidationError"/>: a parameter Occtoo refuses, keyed in
     /// <see cref="ValidationError.Failures"/> by its name, such as
     /// <c>Parameters.TargetSize</c> or <c>Parameters.AspectRatio</c>, also
-    /// when the mode requires it and it's left out. Without keys: the original
+    /// when the mode requires it and it's left out, or
+    /// <c>Parameters.MinimumSize</c> or <c>Parameters.Enlarge</c> when it
+    /// can't be combined with the other settings. Without keys: the original
     /// is 32 MiB or more.
     /// </description></item>
     /// <item><description>
@@ -367,7 +369,9 @@ public sealed class ImageConversionsClient
     /// <see cref="ValidationError.Failures"/> as <c>Id</c>,
     /// <c>DisplayName</c>, <c>Description</c> or a parameter's name, such as
     /// <c>Parameters.TargetSize</c> or <c>Parameters.AspectRatio</c>, also
-    /// when the mode requires it and it's left out.
+    /// when the mode requires it and it's left out, or
+    /// <c>Parameters.MinimumSize</c> or <c>Parameters.Enlarge</c> when it
+    /// can't be combined with the other settings.
     /// </description></item>
     /// <item><description>
     /// <see cref="ConflictError"/>: a preset with the id already exists.
@@ -428,7 +432,9 @@ public sealed class ImageConversionsClient
     /// <see cref="ValidationError.Failures"/> as <c>DisplayName</c>,
     /// <c>Description</c> or a parameter's name, such as
     /// <c>Parameters.TargetSize</c> or <c>Parameters.AspectRatio</c>, also
-    /// when the mode requires it and it's left out.
+    /// when the mode requires it and it's left out, or
+    /// <c>Parameters.MinimumSize</c> or <c>Parameters.Enlarge</c> when it
+    /// can't be combined with the other settings.
     /// </description></item>
     /// <item><description>
     /// <see cref="NotFoundError"/>: no preset has the id.
@@ -562,7 +568,12 @@ public sealed class ImageConversionsClient
         parameters.PaddingPercent.HasValue ? parameters.PaddingPercent.Value : null,
         parameters.Background.HasValue ? parameters.Background.Value.Value : null,
         parameters.OutputFormat,
-        parameters.Quality);
+        parameters.Quality,
+        parameters.Enlarge,
+        parameters.Trim,
+        parameters.MinimumSize.HasValue ? parameters.MinimumSize.Value : null,
+        parameters.Metadata,
+        parameters.ColorProfile);
 
     private static ConversionPreset ToPreset(ConversionPresetDto preset)
     {
@@ -581,13 +592,20 @@ public sealed class ImageConversionsClient
             preset.Description is { Length: > 0 } description ? Maybe.From(description) : Maybe<string>.None,
             Enums.Read<ImageConversionMode>(parameters.Mode)
                 .Bind(mode => Enums.Read<ImageOutputFormat>(parameters.OutputFormat)
-                    .Map(outputFormat => new ImageConversionParameters(mode, outputFormat, parameters.Quality)
-                    {
-                        TargetSize = parameters.TargetSize is { } targetSize ? Maybe.From(targetSize) : Maybe<int>.None,
-                        AspectRatio = aspectRatio,
-                        PaddingPercent = parameters.PaddingPercent is { } padding ? Maybe.From(padding) : Maybe<int>.None,
-                        Background = background,
-                    })),
+                    .Bind(outputFormat => Enums.Read<ImageMetadata>(parameters.Metadata)
+                        .Bind(metadata => Enums.Read<ImageColorProfile>(parameters.ColorProfile)
+                            .Map(colorProfile => new ImageConversionParameters(mode, outputFormat, parameters.Quality)
+                            {
+                                TargetSize = parameters.TargetSize is { } targetSize ? Maybe.From(targetSize) : Maybe<int>.None,
+                                AspectRatio = aspectRatio,
+                                PaddingPercent = parameters.PaddingPercent is { } padding ? Maybe.From(padding) : Maybe<int>.None,
+                                Background = background,
+                                Enlarge = parameters.Enlarge,
+                                Trim = parameters.Trim,
+                                MinimumSize = parameters.MinimumSize is { } minimumSize ? Maybe.From(minimumSize) : Maybe<int>.None,
+                                Metadata = metadata,
+                                ColorProfile = colorProfile,
+                            })))),
             preset.Version,
             preset.CreatedAt,
             preset.UpdatedAt);
