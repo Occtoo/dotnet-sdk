@@ -138,8 +138,11 @@ public sealed class ImageConversionsClient
     /// <item><description>
     /// <see cref="ValidationError"/>: a parameter Occtoo refuses, keyed in
     /// <see cref="ValidationError.Failures"/> by its name, such as
-    /// <c>Parameters.TargetSize</c>. Without keys: the original is 32 MiB or
-    /// more.
+    /// <c>Parameters.TargetSize</c> or <c>Parameters.AspectRatio</c>, also
+    /// when the mode requires it and it's left out, or
+    /// <c>Parameters.MinimumSize</c> or <c>Parameters.Enlarge</c> when it
+    /// can't be combined with the other settings. Without keys: the original
+    /// is 32 MiB or more.
     /// </description></item>
     /// <item><description>
     /// <see cref="NotFoundError"/>: the original is unknown, not uploaded yet,
@@ -365,7 +368,10 @@ public sealed class ImageConversionsClient
     /// <see cref="ValidationError"/>: a value Occtoo refuses, keyed in
     /// <see cref="ValidationError.Failures"/> as <c>Id</c>,
     /// <c>DisplayName</c>, <c>Description</c> or a parameter's name, such as
-    /// <c>Parameters.TargetSize</c>.
+    /// <c>Parameters.TargetSize</c> or <c>Parameters.AspectRatio</c>, also
+    /// when the mode requires it and it's left out, or
+    /// <c>Parameters.MinimumSize</c> or <c>Parameters.Enlarge</c> when it
+    /// can't be combined with the other settings.
     /// </description></item>
     /// <item><description>
     /// <see cref="ConflictError"/>: a preset with the id already exists.
@@ -425,7 +431,10 @@ public sealed class ImageConversionsClient
     /// <see cref="ValidationError"/>: a value Occtoo refuses, keyed in
     /// <see cref="ValidationError.Failures"/> as <c>DisplayName</c>,
     /// <c>Description</c> or a parameter's name, such as
-    /// <c>Parameters.TargetSize</c>.
+    /// <c>Parameters.TargetSize</c> or <c>Parameters.AspectRatio</c>, also
+    /// when the mode requires it and it's left out, or
+    /// <c>Parameters.MinimumSize</c> or <c>Parameters.Enlarge</c> when it
+    /// can't be combined with the other settings.
     /// </description></item>
     /// <item><description>
     /// <see cref="NotFoundError"/>: no preset has the id.
@@ -554,18 +563,25 @@ public sealed class ImageConversionsClient
 
     private static ImageConversionParametersDto ToParametersDto(ImageConversionParameters parameters) => new(
         parameters.Mode,
-        parameters.TargetSize,
-        parameters.AspectRatio.Value,
+        parameters.TargetSize.HasValue ? parameters.TargetSize.Value : null,
+        parameters.AspectRatio.HasValue ? parameters.AspectRatio.Value.Value : null,
         parameters.PaddingPercent.HasValue ? parameters.PaddingPercent.Value : null,
         parameters.Background.HasValue ? parameters.Background.Value.Value : null,
         parameters.OutputFormat,
-        parameters.Quality);
+        parameters.Quality,
+        parameters.Enlarge,
+        parameters.Trim,
+        parameters.MinimumSize.HasValue ? parameters.MinimumSize.Value : null,
+        parameters.Metadata,
+        parameters.ColorProfile);
 
     private static ConversionPreset ToPreset(ConversionPresetDto preset)
     {
         var parameters = preset.Parameters
             ?? throw new MalformedResponseException($"Conversion preset '{preset.Id}' has no parameters.");
-        var aspectRatio = ImageAspectRatio.From(parameters.AspectRatio);
+        var aspectRatio = parameters.AspectRatio is { } ratio
+            ? Maybe.From(ImageAspectRatio.From(ratio))
+            : Maybe<ImageAspectRatio>.None;
         var background = parameters.Background is { } color
             ? Maybe.From(ImageBackground.From(color))
             : Maybe<ImageBackground>.None;
@@ -575,17 +591,25 @@ public sealed class ImageConversionsClient
             preset.DisplayName,
             preset.Description is { Length: > 0 } description ? Maybe.From(description) : Maybe<string>.None,
             Enums.Read<ImageConversionMode>(parameters.Mode)
-                .Bind(mode => Enums.Read<ImageOutputFormat>(parameters.OutputFormat)
-                    .Map(outputFormat => new ImageConversionParameters(
-                        mode,
-                        parameters.TargetSize,
-                        aspectRatio,
-                        outputFormat,
-                        parameters.Quality)
-                    {
-                        PaddingPercent = parameters.PaddingPercent is { } padding ? Maybe.From(padding) : Maybe<int>.None,
-                        Background = background,
-                    })),
+                .Bind(
+                    mode => Enums.Read<ImageOutputFormat>(parameters.OutputFormat)
+                        .Bind(
+                            outputFormat => Enums.Read<ImageMetadata>(parameters.Metadata)
+                                .Bind(
+                                    metadata => Enums.Read<ImageColorProfile>(parameters.ColorProfile)
+                                        .Map(
+                                            colorProfile => new ImageConversionParameters(mode, outputFormat, parameters.Quality)
+                                            {
+                                                TargetSize = parameters.TargetSize is { } targetSize ? Maybe.From(targetSize) : Maybe<int>.None,
+                                                AspectRatio = aspectRatio,
+                                                PaddingPercent = parameters.PaddingPercent is { } padding ? Maybe.From(padding) : Maybe<int>.None,
+                                                Background = background,
+                                                Enlarge = parameters.Enlarge,
+                                                Trim = parameters.Trim,
+                                                MinimumSize = parameters.MinimumSize is { } minimumSize ? Maybe.From(minimumSize) : Maybe<int>.None,
+                                                Metadata = metadata,
+                                                ColorProfile = colorProfile,
+                                            })))),
             preset.Version,
             preset.CreatedAt,
             preset.UpdatedAt);

@@ -23,12 +23,17 @@ internal sealed record ConvertImageDto
 
 internal sealed record ImageConversionParametersDto(
     ImageConversionMode Mode,
-    int TargetSize,
-    string AspectRatio,
+    int? TargetSize,
+    string? AspectRatio,
     int? PaddingPercent,
     string? Background,
     ImageOutputFormat OutputFormat,
-    int Quality);
+    int Quality,
+    bool Enlarge,
+    bool Trim,
+    int? MinimumSize,
+    ImageMetadata Metadata,
+    ImageColorProfile ColorProfile);
 
 internal sealed record ConvertedImageDto
 {
@@ -90,9 +95,9 @@ internal sealed record ConversionPresetParametersDto
 {
     public string? Mode { get; init; }
 
-    public int TargetSize { get; init; }
+    public int? TargetSize { get; init; }
 
-    public string AspectRatio { get; init; } = "";
+    public string? AspectRatio { get; init; }
 
     public int? PaddingPercent { get; init; }
 
@@ -101,6 +106,16 @@ internal sealed record ConversionPresetParametersDto
     public string? OutputFormat { get; init; }
 
     public int Quality { get; init; }
+
+    public bool Enlarge { get; init; }
+
+    public bool Trim { get; init; }
+
+    public int? MinimumSize { get; init; }
+
+    public string? Metadata { get; init; }
+
+    public string? ColorProfile { get; init; }
 }
 
 internal sealed record ForwardPageDto<T>
@@ -112,8 +127,16 @@ internal sealed record ForwardPageDto<T>
     public long? TotalCount { get; init; }
 }
 
-[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-    Converters = [typeof(JsonStringEnumConverter<ImageConversionMode>), typeof(JsonStringEnumConverter<ImageOutputFormat>)])]
+[JsonSourceGenerationOptions(
+    JsonSerializerDefaults.Web,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    Converters =
+    [
+        typeof(JsonStringEnumConverter<ImageConversionMode>),
+        typeof(JsonStringEnumConverter<ImageOutputFormat>),
+        typeof(JsonStringEnumConverter<ImageMetadata>),
+        typeof(JsonStringEnumConverter<ImageColorProfile>),
+    ])]
 [JsonSerializable(typeof(RequestImageConversionDto))]
 [JsonSerializable(typeof(ImageConversionCreatedDto))]
 [JsonSerializable(typeof(ConvertImageDto))]

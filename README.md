@@ -119,8 +119,11 @@ link once it's done:
 ```csharp
 using Occtoo.ImageConversions;
 
-var thumbnail = new ImageConversionParameters(
-    ImageConversionMode.Fit, TargetSize: 400, AspectRatio: "1:1", ImageOutputFormat.Webp, Quality: 80);
+var thumbnail = new ImageConversionParameters(ImageConversionMode.Fit, ImageOutputFormat.Webp, Quality: 80)
+{
+    TargetSize = 400,
+    AspectRatio = ImageAspectRatio.From("1:1"),
+};
 
 var job = await client.ImageConversions.Upload(AssetContent.FromFile("files/shoe.tif"), "shoe.tif")
     .Bind(id => client.ImageConversions.Convert(id, thumbnail))

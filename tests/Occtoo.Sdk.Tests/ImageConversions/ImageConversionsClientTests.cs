@@ -153,6 +153,23 @@ public class ImageConversionsClientTests
     }
 
     [Fact]
+    public async Task Convert_leaves_out_target_size_and_aspect_ratio_when_unset()
+    {
+        using var api = new StubHandler().Respond(HttpStatusCode.Accepted, QueuedJobBody);
+        using var client = Client(api);
+
+        await client.ImageConversions.Convert(
+            ConversionId,
+            new ImageConversionParameters(ImageConversionMode.Fit, ImageOutputFormat.Webp, 80),
+            TestContext.Current.CancellationToken);
+
+        using var body = JsonDocument.Parse(api.Requests.Single().Body!);
+        var parameters = body.RootElement.GetProperty("parameters");
+        parameters.TryGetProperty("targetSize", out _).ShouldBeFalse();
+        parameters.TryGetProperty("aspectRatio", out _).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task Convert_sends_padding_and_background_when_set()
     {
         using var api = new StubHandler().Respond(HttpStatusCode.Accepted, QueuedJobBody);
@@ -167,6 +184,40 @@ public class ImageConversionsClientTests
         parameters.GetProperty("paddingPercent").GetInt32().ShouldBe(5);
         parameters.GetProperty("aspectRatio").GetString().ShouldBe("4:3");
         parameters.GetProperty("background").GetString().ShouldBe("FFFFFF");
+    }
+
+    [Fact]
+    public async Task Convert_sends_enlarge_trim_minimum_size_metadata_and_color_profile_when_set()
+    {
+        using var api = new StubHandler().Respond(HttpStatusCode.Accepted, QueuedJobBody);
+        using var client = Client(api);
+
+        await client.ImageConversions.Convert(ConversionId, Packshot, TestContext.Current.CancellationToken);
+
+        using var body = JsonDocument.Parse(api.Requests.Single().Body!);
+        var parameters = body.RootElement.GetProperty("parameters");
+        parameters.GetProperty("enlarge").GetBoolean().ShouldBeTrue();
+        parameters.GetProperty("trim").GetBoolean().ShouldBeTrue();
+        parameters.GetProperty("minimumSize").GetInt32().ShouldBe(1200);
+        parameters.GetProperty("metadata").GetString().ShouldBe("None");
+        parameters.GetProperty("colorProfile").GetString().ShouldBe("Srgb");
+    }
+
+    [Fact]
+    public async Task Convert_sends_enlarge_trim_metadata_and_color_profile_defaults_without_minimum_size()
+    {
+        using var api = new StubHandler().Respond(HttpStatusCode.Accepted, QueuedJobBody);
+        using var client = Client(api);
+
+        await client.ImageConversions.Convert(ConversionId, Thumbnail, TestContext.Current.CancellationToken);
+
+        using var body = JsonDocument.Parse(api.Requests.Single().Body!);
+        var parameters = body.RootElement.GetProperty("parameters");
+        parameters.GetProperty("enlarge").GetBoolean().ShouldBeFalse();
+        parameters.GetProperty("trim").GetBoolean().ShouldBeFalse();
+        parameters.GetProperty("metadata").GetString().ShouldBe("Copyright");
+        parameters.GetProperty("colorProfile").GetString().ShouldBe("None");
+        parameters.TryGetProperty("minimumSize", out _).ShouldBeFalse();
     }
 
     [Fact]
@@ -516,6 +567,57 @@ public class ImageConversionsClientTests
     }
 
     [Fact]
+    public async Task A_preset_without_a_target_size_reads_it_as_absent()
+    {
+        using var api = new StubHandler().Respond(HttpStatusCode.OK, PresetBody(targetSize: "null"));
+        using var client = Client(api);
+
+        var result = await client.ImageConversions.GetPreset(PresetId, TestContext.Current.CancellationToken);
+
+        result.Value.Parameters.GetValueOrThrow().TargetSize.HasNoValue.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_preset_response_maps_enlarge_trim_minimum_size_metadata_and_color_profile()
+    {
+        using var api = new StubHandler().Respond(
+            HttpStatusCode.OK,
+            PresetBody(enlarge: "true", trim: "true", minimumSize: "1200", metadata: "None", colorProfile: "Srgb"));
+        using var client = Client(api);
+
+        var result = await client.ImageConversions.GetPreset(PresetId, TestContext.Current.CancellationToken);
+
+        var parameters = result.Value.Parameters.GetValueOrThrow();
+        parameters.Enlarge.ShouldBeTrue();
+        parameters.Trim.ShouldBeTrue();
+        parameters.MinimumSize.GetValueOrThrow().ShouldBe(1200);
+        parameters.Metadata.ShouldBe(ImageMetadata.None);
+        parameters.ColorProfile.ShouldBe(ImageColorProfile.Srgb);
+    }
+
+    [Fact]
+    public async Task A_preset_with_an_unknown_metadata_has_no_parameters()
+    {
+        using var api = new StubHandler().Respond(HttpStatusCode.OK, PresetBody(metadata: "All"));
+        using var client = Client(api);
+
+        var result = await client.ImageConversions.GetPreset(PresetId, TestContext.Current.CancellationToken);
+
+        result.Value.Parameters.HasNoValue.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_preset_with_an_unknown_color_profile_has_no_parameters()
+    {
+        using var api = new StubHandler().Respond(HttpStatusCode.OK, PresetBody(colorProfile: "Original"));
+        using var client = Client(api);
+
+        var result = await client.ImageConversions.GetPreset(PresetId, TestContext.Current.CancellationToken);
+
+        result.Value.Parameters.HasNoValue.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task A_preset_with_an_unknown_mode_has_no_parameters()
     {
         using var api = new StubHandler().Respond(HttpStatusCode.OK, PresetBody(mode: "Stretch"));
@@ -561,7 +663,7 @@ public class ImageConversionsClientTests
         request.Method.ShouldBe(HttpMethod.Post);
         request.RequestUri!.ToString().ShouldBe("https://api.occtoo.com/v1/conversion-presets");
         request.Body.ShouldBe(
-            """{"id":"web-large","displayName":"Web large","parameters":{"mode":"FillBackground","targetSize":2000,"aspectRatio":"4:3","paddingPercent":5,"background":"FFFFFF","outputFormat":"Jpg","quality":90}}""");
+            """{"id":"web-large","displayName":"Web large","parameters":{"mode":"FillBackground","targetSize":2000,"aspectRatio":"4:3","paddingPercent":5,"background":"FFFFFF","outputFormat":"Jpg","quality":90,"enlarge":false,"trim":false,"metadata":"Copyright","colorProfile":"None"}}""");
     }
 
     [Fact]
@@ -574,7 +676,7 @@ public class ImageConversionsClientTests
             PresetId, "Web large", Padded, PresetDescription, TestContext.Current.CancellationToken);
 
         api.Requests.Single().Body.ShouldBe(
-            $$$"""{"id":"web-large","displayName":"Web large","description":"{{{PresetDescription}}}","parameters":{"mode":"FillBackground","targetSize":2000,"aspectRatio":"4:3","paddingPercent":5,"background":"FFFFFF","outputFormat":"Jpg","quality":90}}""");
+            $$$"""{"id":"web-large","displayName":"Web large","description":"{{{PresetDescription}}}","parameters":{"mode":"FillBackground","targetSize":2000,"aspectRatio":"4:3","paddingPercent":5,"background":"FFFFFF","outputFormat":"Jpg","quality":90,"enlarge":false,"trim":false,"metadata":"Copyright","colorProfile":"None"}}""");
     }
 
     [Fact]
@@ -627,7 +729,7 @@ public class ImageConversionsClientTests
         request.Method.ShouldBe(HttpMethod.Put);
         request.RequestUri!.ToString().ShouldBe($"https://api.occtoo.com/v1/conversion-presets/{PresetIdValue}");
         request.Body.ShouldBe(
-            """{"displayName":"Web thumbnail","parameters":{"mode":"Fit","targetSize":400,"aspectRatio":"1:1","outputFormat":"Webp","quality":80}}""");
+            """{"displayName":"Web thumbnail","parameters":{"mode":"Fit","targetSize":400,"aspectRatio":"1:1","outputFormat":"Webp","quality":80,"enlarge":false,"trim":false,"metadata":"Copyright","colorProfile":"None"}}""");
     }
 
     [Fact]
@@ -640,7 +742,7 @@ public class ImageConversionsClientTests
             PresetId, "Web thumbnail", Thumbnail, PresetDescription, TestContext.Current.CancellationToken);
 
         api.Requests.Single().Body.ShouldBe(
-            $$$"""{"displayName":"Web thumbnail","description":"{{{PresetDescription}}}","parameters":{"mode":"Fit","targetSize":400,"aspectRatio":"1:1","outputFormat":"Webp","quality":80}}""");
+            $$$"""{"displayName":"Web thumbnail","description":"{{{PresetDescription}}}","parameters":{"mode":"Fit","targetSize":400,"aspectRatio":"1:1","outputFormat":"Webp","quality":80,"enlarge":false,"trim":false,"metadata":"Copyright","colorProfile":"None"}}""");
     }
 
     [Fact]

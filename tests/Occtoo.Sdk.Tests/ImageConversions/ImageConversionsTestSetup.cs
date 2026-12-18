@@ -18,13 +18,30 @@ internal static class ImageConversionsTestSetup
     internal static readonly ImageConversionId ConversionId = ImageConversionId.From(Guid.Parse(Id));
 
     internal static readonly ImageConversionParameters Thumbnail =
-        new(ImageConversionMode.Fit, 400, "1:1", ImageOutputFormat.Webp, 80);
+        new(ImageConversionMode.Fit, ImageOutputFormat.Webp, 80)
+        {
+            TargetSize = 400,
+            AspectRatio = ImageAspectRatio.From("1:1"),
+        };
 
     internal static readonly ImageConversionParameters Padded =
-        new(ImageConversionMode.FillBackground, 2000, "4:3", ImageOutputFormat.Jpg, 90)
+        new(ImageConversionMode.FillBackground, ImageOutputFormat.Jpg, 90)
         {
+            TargetSize = 2000,
+            AspectRatio = ImageAspectRatio.From("4:3"),
             PaddingPercent = 5,
             Background = ImageBackground.From("FFFFFF"),
+        };
+
+    internal static readonly ImageConversionParameters Packshot =
+        new(ImageConversionMode.Fit, ImageOutputFormat.Png, 100)
+        {
+            TargetSize = 4000,
+            Enlarge = true,
+            Trim = true,
+            MinimumSize = 1200,
+            Metadata = ImageMetadata.None,
+            ColorProfile = ImageColorProfile.Srgb,
         };
 
     internal const string JobIdValue = "0193a5c4-7e1f-7b2a-9c3d-4e5f60718293";
@@ -135,12 +152,22 @@ internal static class ImageConversionsTestSetup
     internal const string PresetDescription = "Large images for product pages";
 
     /// <summary>
-    /// A preset holding <see cref="Padded"/>, with <paramref name="mode"/> and
-    /// <paramref name="aspectRatio"/> in place of its own, and
-    /// <paramref name="description"/> as raw JSON. A null
+    /// A preset holding <see cref="Padded"/>, with the given values in place
+    /// of its own. <paramref name="targetSize"/>, <paramref name="enlarge"/>,
+    /// <paramref name="trim"/>, <paramref name="minimumSize"/> and
+    /// <paramref name="description"/> are raw JSON; a null
     /// <paramref name="description"/> leaves the field out.
     /// </summary>
-    internal static string PresetBody(string mode = "FillBackground", string aspectRatio = "4:3", string? description = null) => $$"""
+    internal static string PresetBody(
+        string mode = "FillBackground",
+        string targetSize = "2000",
+        string aspectRatio = "4:3",
+        string enlarge = "false",
+        string trim = "false",
+        string minimumSize = "null",
+        string metadata = "Copyright",
+        string colorProfile = "None",
+        string? description = null) => $$"""
         {
           "id": "{{PresetIdValue}}",
           "displayName": "Web large",
@@ -148,12 +175,17 @@ internal static class ImageConversionsTestSetup
           "version": 2,
           "parameters": {
             "mode": "{{mode}}",
-            "targetSize": 2000,
+            "targetSize": {{targetSize}},
             "aspectRatio": "{{aspectRatio}}",
             "paddingPercent": 5,
             "background": "FFFFFF",
             "outputFormat": "Jpg",
-            "quality": 90
+            "quality": 90,
+            "enlarge": {{enlarge}},
+            "trim": {{trim}},
+            "minimumSize": {{minimumSize}},
+            "metadata": "{{metadata}}",
+            "colorProfile": "{{colorProfile}}"
           },
           "createdAt": "{{PresetCreatedAt}}",
           "updatedAt": "{{PresetUpdatedAt}}"
