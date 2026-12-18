@@ -1,6 +1,6 @@
 # Image conversions
 
-`client.ImageConversions` wraps `/v1/image-conversions` and `/v1/conversion-presets`: upload an image once, then convert it as often as you like, with parameters you pass or with one of the tenant's conversion presets. Each conversion resizes the original onto a canvas and re-encodes it. `Convert` queues the conversion and returns a job id; read the job with `GetJob` every second or two until it's done, then download the result from its temporary link.
+`client.ImageConversions` wraps `/v1/image-conversions` and `/v1/conversion-presets`: upload an image once, then convert it as often as you like, with parameters you pass or with one of the tenant's conversion presets. Each conversion places the original on a canvas, scaling it as the settings ask, and re-encodes it. `Convert` queues the conversion and returns a job id; read the job with `GetJob` every second or two until it's done, then download the result from its temporary link.
 
 ```csharp
 ConversionPresetId preset = "web-thumbnail";
@@ -117,7 +117,7 @@ var withPreset = await client.ImageConversions.Convert(id, "web-thumbnail");
 
 An original smaller than the canvas is scaled up only with `Enlarge`. The modes:
 
-- `Fit` scales the image to fit inside the canvas, keeping its proportions. One side can come out shorter than the canvas. Without `TargetSize`, the image keeps its own size.
+- `Fit` scales the image to fit inside the canvas, keeping its proportions. One or both sides can come out shorter than the canvas. Without `TargetSize`, the image keeps its own size.
 - `FillBackground` scales the image to fit inside the canvas with its padding around it, then fills the rest with the background. The result is exactly the canvas size. Without `TargetSize`, the image keeps its own size and the canvas is the smallest one of the aspect ratio that holds it and its padding.
 - `Crop` scales the image to cover the canvas and crops what overflows, keeping the center. Without `Enlarge`, an image that doesn't cover the canvas isn't scaled: the output is the largest area of the canvas's shape that fits in it, cut from the center, so it's smaller than the canvas.
 - `Auto` crops when the image and the canvas have the same orientation, and fits otherwise. Without `Enlarge`, an image that's cropped and doesn't cover the canvas comes out smaller than the canvas, in the canvas's shape.

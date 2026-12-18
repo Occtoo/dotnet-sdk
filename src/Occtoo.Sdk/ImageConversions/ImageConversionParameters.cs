@@ -102,7 +102,7 @@ public enum ImageConversionMode
 {
     /// <summary>
     /// Scales the image to fit inside the canvas, keeping its proportions. One
-    /// side can come out shorter than the canvas. Without
+    /// or both sides can come out shorter than the canvas. Without
     /// <see cref="ImageConversionParameters.TargetSize"/>, the image keeps its
     /// own size.
     /// </summary>
