@@ -371,7 +371,6 @@ var queued = await client.ImageConversions.Convert(
         Background = ImageBackground.From("FFFFFF"),
         Enlarge = true,
         Trim = true,
-        MinimumSize = 1200,
         Metadata = ImageMetadata.None,
         ColorProfile = ImageColorProfile.Srgb,
     });
@@ -382,11 +381,33 @@ Check("convert body carries the enum names and the value objects as strings", tr
     && convert.Contains("\"background\":\"FFFFFF\"")
     && convert.Contains("\"enlarge\":true")
     && convert.Contains("\"trim\":true")
-    && convert.Contains("\"minimumSize\":1200")
     && convert.Contains("\"metadata\":\"None\"")
-    && convert.Contains("\"colorProfile\":\"Srgb\""));
+    && convert.Contains("\"colorProfile\":\"Srgb\"")
+    && !convert.Contains("\"minimumSize\""));
 Check("conversion job id parsed", queued is { IsSuccess: true }
     && queued.Value.Value == Guid.Parse("0193a5c4-7e1f-7b2a-9c3d-4e5f60718293"));
+
+transport.Enqueue(HttpStatusCode.Accepted, """
+    {
+      "id": "0193a5c4-7e1f-7b2a-9c3d-4e5f60718293",
+      "status": "Queued",
+      "position": 13,
+      "queuedAt": "2026-11-29T10:14:04.512417+00:00",
+      "result": null,
+      "error": null
+    }
+    """);
+
+await client.ImageConversions.Convert(
+    uploaded.Value,
+    new ImageConversionParameters(ImageConversionMode.Fit, ImageOutputFormat.Png, 100)
+    {
+        TargetSize = 4000,
+        MinimumSize = 1200,
+    });
+Check("fit convert body carries the minimum size", transport.LastBody is { } fit
+    && fit.Contains("\"mode\":\"Fit\"")
+    && fit.Contains("\"minimumSize\":1200"));
 
 transport.Enqueue(HttpStatusCode.OK, """
     {
