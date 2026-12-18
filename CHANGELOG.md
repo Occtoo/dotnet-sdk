@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v0.14.0](https://github.com/Occtoo/dotnet-sdk/compare/51eb643c828eaab7f6010a277ede8a7ed50bd02e..v0.14.0) - 2026-12-18
+#### Features
+- ![BREAKING](https://img.shields.io/badge/BREAKING-red) (**image-conversions**) add enlarge, trim, minimum size, metadata and color profile settings (#33) - ([51eb643](https://github.com/Occtoo/dotnet-sdk/commit/51eb643c828eaab7f6010a277ede8a7ed50bd02e)) - Patryk Kuszmar
+
+- - -
+
 ## [v0.13.1](https://github.com/Occtoo/dotnet-sdk/compare/920aea0d0832cc45be72837e534333b2546ccb9d..v0.13.1) - 2026-12-03
 #### Bug Fixes
 - (**uploads**) send bytes to R2 as a plain presigned PUT (#31) - ([920aea0](https://github.com/Occtoo/dotnet-sdk/commit/920aea0d0832cc45be72837e534333b2546ccb9d)) - Ihor Korotenko
