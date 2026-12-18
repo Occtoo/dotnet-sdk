@@ -363,8 +363,10 @@ transport.Enqueue(HttpStatusCode.Accepted, """
 
 var queued = await client.ImageConversions.Convert(
     uploaded.Value,
-    new ImageConversionParameters(ImageConversionMode.FillBackground, 2000, "4:3", ImageOutputFormat.Webp, 80)
+    new ImageConversionParameters(ImageConversionMode.FillBackground, ImageOutputFormat.Webp, 80)
     {
+        TargetSize = 2000,
+        AspectRatio = ImageAspectRatio.From("4:3"),
         PaddingPercent = 5,
         Background = ImageBackground.From("FFFFFF"),
     });

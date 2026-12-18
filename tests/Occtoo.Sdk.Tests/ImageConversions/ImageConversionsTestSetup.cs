@@ -18,11 +18,17 @@ internal static class ImageConversionsTestSetup
     internal static readonly ImageConversionId ConversionId = ImageConversionId.From(Guid.Parse(Id));
 
     internal static readonly ImageConversionParameters Thumbnail =
-        new(ImageConversionMode.Fit, 400, "1:1", ImageOutputFormat.Webp, 80);
+        new(ImageConversionMode.Fit, ImageOutputFormat.Webp, 80)
+        {
+            TargetSize = 400,
+            AspectRatio = ImageAspectRatio.From("1:1"),
+        };
 
     internal static readonly ImageConversionParameters Padded =
-        new(ImageConversionMode.FillBackground, 2000, "4:3", ImageOutputFormat.Jpg, 90)
+        new(ImageConversionMode.FillBackground, ImageOutputFormat.Jpg, 90)
         {
+            TargetSize = 2000,
+            AspectRatio = ImageAspectRatio.From("4:3"),
             PaddingPercent = 5,
             Background = ImageBackground.From("FFFFFF"),
         };
@@ -135,12 +141,17 @@ internal static class ImageConversionsTestSetup
     internal const string PresetDescription = "Large images for product pages";
 
     /// <summary>
-    /// A preset holding <see cref="Padded"/>, with <paramref name="mode"/> and
-    /// <paramref name="aspectRatio"/> in place of its own, and
-    /// <paramref name="description"/> as raw JSON. A null
+    /// A preset holding <see cref="Padded"/>, with <paramref name="mode"/>,
+    /// <paramref name="targetSize"/> and <paramref name="aspectRatio"/> in
+    /// place of its own. <paramref name="targetSize"/> and
+    /// <paramref name="description"/> are raw JSON; a null
     /// <paramref name="description"/> leaves the field out.
     /// </summary>
-    internal static string PresetBody(string mode = "FillBackground", string aspectRatio = "4:3", string? description = null) => $$"""
+    internal static string PresetBody(
+        string mode = "FillBackground",
+        string targetSize = "2000",
+        string aspectRatio = "4:3",
+        string? description = null) => $$"""
         {
           "id": "{{PresetIdValue}}",
           "displayName": "Web large",
@@ -148,7 +159,7 @@ internal static class ImageConversionsTestSetup
           "version": 2,
           "parameters": {
             "mode": "{{mode}}",
-            "targetSize": 2000,
+            "targetSize": {{targetSize}},
             "aspectRatio": "{{aspectRatio}}",
             "paddingPercent": 5,
             "background": "FFFFFF",

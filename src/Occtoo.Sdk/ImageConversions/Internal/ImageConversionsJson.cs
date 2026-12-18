@@ -23,8 +23,8 @@ internal sealed record ConvertImageDto
 
 internal sealed record ImageConversionParametersDto(
     ImageConversionMode Mode,
-    int TargetSize,
-    string AspectRatio,
+    int? TargetSize,
+    string? AspectRatio,
     int? PaddingPercent,
     string? Background,
     ImageOutputFormat OutputFormat,
@@ -90,9 +90,9 @@ internal sealed record ConversionPresetParametersDto
 {
     public string? Mode { get; init; }
 
-    public int TargetSize { get; init; }
+    public int? TargetSize { get; init; }
 
-    public string AspectRatio { get; init; } = "";
+    public string? AspectRatio { get; init; }
 
     public int? PaddingPercent { get; init; }
 

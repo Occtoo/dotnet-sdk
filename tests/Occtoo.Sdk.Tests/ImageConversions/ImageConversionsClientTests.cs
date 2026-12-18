@@ -153,6 +153,23 @@ public class ImageConversionsClientTests
     }
 
     [Fact]
+    public async Task Convert_leaves_out_target_size_and_aspect_ratio_when_unset()
+    {
+        using var api = new StubHandler().Respond(HttpStatusCode.Accepted, QueuedJobBody);
+        using var client = Client(api);
+
+        await client.ImageConversions.Convert(
+            ConversionId,
+            new ImageConversionParameters(ImageConversionMode.Fit, ImageOutputFormat.Webp, 80),
+            TestContext.Current.CancellationToken);
+
+        using var body = JsonDocument.Parse(api.Requests.Single().Body!);
+        var parameters = body.RootElement.GetProperty("parameters");
+        parameters.TryGetProperty("targetSize", out _).ShouldBeFalse();
+        parameters.TryGetProperty("aspectRatio", out _).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task Convert_sends_padding_and_background_when_set()
     {
         using var api = new StubHandler().Respond(HttpStatusCode.Accepted, QueuedJobBody);
@@ -513,6 +530,17 @@ public class ImageConversionsClientTests
         var result = await client.ImageConversions.GetPreset(PresetId, TestContext.Current.CancellationToken);
 
         result.Value.Description.GetValueOrThrow().ShouldBe(PresetDescription);
+    }
+
+    [Fact]
+    public async Task A_preset_without_a_target_size_reads_it_as_absent()
+    {
+        using var api = new StubHandler().Respond(HttpStatusCode.OK, PresetBody(targetSize: "null"));
+        using var client = Client(api);
+
+        var result = await client.ImageConversions.GetPreset(PresetId, TestContext.Current.CancellationToken);
+
+        result.Value.Parameters.GetValueOrThrow().TargetSize.HasNoValue.ShouldBeTrue();
     }
 
     [Fact]
