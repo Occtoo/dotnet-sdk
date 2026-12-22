@@ -84,8 +84,10 @@ public readonly partial struct PropertyId
 /// <summary>
 /// The language of a localized value, as an ISO-based code: an ISO 639-1
 /// language, optionally followed by an ISO 15924 script and/or an ISO 3166
-/// region — <c>en</c>, <c>sv-SE</c>, <c>zh-Hans-CN</c>. Normalized to the
-/// conventional casing on construction.
+/// region — <c>en</c>, <c>sv-SE</c>, <c>zh-Hans-CN</c>. Underscores work as the
+/// separator too (<c>en_GB</c>). Normalized to the conventional casing on
+/// construction; the separator is kept, because Occtoo matches codes exactly:
+/// <c>en_GB</c> and <c>en-GB</c> are two different languages.
 /// </summary>
 [ValueObject<string>(toPrimitiveCasting: CastOperator.Explicit, fromPrimitiveCasting: CastOperator.None)]
 public readonly partial struct LanguageCode
@@ -111,7 +113,7 @@ public readonly partial struct LanguageCode
         Iso.IsValid(input)
             ? Validation.Ok
             : Validation.Invalid(
-                $"'{input}' is not an ISO language code such as 'en', 'sv-SE' or 'zh-Hans-CN'.");
+                $"'{input}' is not an ISO language code such as 'en', 'sv-SE', 'en_GB' or 'zh-Hans-CN'.");
 
     private static class Iso
     {
@@ -136,9 +138,13 @@ public readonly partial struct LanguageCode
             "ug", "uk", "ur", "uz", "ve", "vi", "vo", "wa", "wo", "xh", "yi", "yo", "za", "zh", "zu",
         ];
 
+        // One separator per code: a mix of both fails validation.
+        private static char Separator(string input) => input.Contains('_') ? '_' : '-';
+
         internal static string Normalize(string input)
         {
-            var parts = input.Split('-');
+            var separator = Separator(input);
+            var parts = input.Split(separator);
             for (var i = 0; i < parts.Length; i++)
             {
                 parts[i] = (i, parts[i]) switch
@@ -154,7 +160,7 @@ public readonly partial struct LanguageCode
                 };
             }
 
-            return string.Join('-', parts);
+            return string.Join(separator, parts);
         }
 
         internal static bool IsValid(string input)
@@ -162,7 +168,7 @@ public readonly partial struct LanguageCode
             if (string.IsNullOrWhiteSpace(input) || input.Length > 10)
                 return false;
 
-            var parts = input.Split('-');
+            var parts = input.Split(Separator(input));
             if (!Languages.Contains(parts[0]))
                 return false;
 
