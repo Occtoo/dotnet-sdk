@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v0.14.1](https://github.com/Occtoo/dotnet-sdk/compare/7ea7fd9ec8de1660bcc1939e2008f5e229255140..v0.14.1) - 2026-12-22
+#### Bug Fixes
+- (**languages**) accept underscore language codes such as en_GB (#34) - ([7ea7fd9](https://github.com/Occtoo/dotnet-sdk/commit/7ea7fd9ec8de1660bcc1939e2008f5e229255140)) - Ihor Korotenko
+
+- - -
+
 ## [v0.14.0](https://github.com/Occtoo/dotnet-sdk/compare/51eb643c828eaab7f6010a277ede8a7ed50bd02e..v0.14.0) - 2026-12-18
 #### Features
 - ![BREAKING](https://img.shields.io/badge/BREAKING-red) (**image-conversions**) add enlarge, trim, minimum size, metadata and color profile settings (#33) - ([51eb643](https://github.com/Occtoo/dotnet-sdk/commit/51eb643c828eaab7f6010a277ede8a7ed50bd02e)) - Patryk Kuszmar
