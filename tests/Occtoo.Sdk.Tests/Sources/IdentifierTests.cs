@@ -72,6 +72,9 @@ public class IdentifierTests
     [InlineData("zh-hans", "zh-Hans")]
     [InlineData("zh-Hans-CN", "zh-Hans-CN")]
     [InlineData("es-419", "es-419")]
+    [InlineData("en_GB", "en_GB")]
+    [InlineData("EN_gb", "en_GB")]
+    [InlineData("zh_hans_cn", "zh_Hans_CN")]
     public void Language_codes_accept_iso_codes_and_normalize_their_casing(string input, string expected)
     {
         LanguageCode.From(input).Value.ShouldBe(expected);
@@ -84,6 +87,9 @@ public class IdentifierTests
     [InlineData("xx")]
     [InlineData("en-")]
     [InlineData("en-US-Extra-Long")]
+    [InlineData("en_")]
+    [InlineData("zh-Hans_CN")]
+    [InlineData("zh_Hans-CN")]
     [InlineData("12")]
     public void Language_codes_reject_non_iso_input(string input)
     {

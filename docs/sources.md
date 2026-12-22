@@ -28,7 +28,7 @@ see [authentication.md](authentication.md).
 Identifiers are value objects that enforce the API's rules at construction:
 `SourceId` (non-empty), `EntryId` and `PropertyId` (1–256 characters;
 property ids are lowercased, the way Occtoo stores them), and `LanguageCode`
-(ISO-based: `en`, `sv-SE`, `zh-Hans-CN`, normalized casing). `From` throws for
+(ISO-based: `en`, `sv-SE`, `en_GB`, `zh-Hans-CN`, normalized casing). `From` throws for
 invalid input, `TryFrom` reports it — use the latter for untrusted data.
 
 The builder's signatures take these types — `WithText(PropertyId, string)`,

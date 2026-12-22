@@ -27,7 +27,9 @@ one of the items is a `ValidationError` before the request.
 ## Codes
 
 A `LanguageCode` you construct is checked as an ISO code (`en`, `sv-SE`,
-`zh-Hans-CN`). A code the tenant already holds comes back exactly as stored,
+`zh-Hans-CN`), with either `-` or `_` as the separator. The separator is kept:
+`en_GB` and `en-GB` are two different languages, so use the form the tenant
+has. A code the tenant already holds comes back exactly as stored,
 even when it isn't ISO (`EN_legacy`, say), so it survives a `Get`/`Replace`
 round trip unchanged. Occtoo matches codes exactly, case included. The same
 applies to the language of a stored entry value and of an event's property
