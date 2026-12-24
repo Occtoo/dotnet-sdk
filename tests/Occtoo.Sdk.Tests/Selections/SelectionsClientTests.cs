@@ -1,5 +1,6 @@
 using System.Net;
 using Occtoo.Authentication;
+using Occtoo.Events;
 using Occtoo.Selections;
 using Shouldly;
 using Xunit;
@@ -175,6 +176,14 @@ public class SelectionsClientTests
         (await client.Selections.Update(selection.Id, new UpdateSelection(selection.Name, selection.Content), ct)).Error.ShouldBeOfType<ValidationError>();
         handler.RequestCount.ShouldBe(1);
     }
+
+    // A dot segment would be resolved away and send the request to another route.
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData(" ")]
+    public void A_selection_id_is_not_blank_or_a_dot_segment(string id) =>
+        SelectionId.TryFrom(id, out _).ShouldBeFalse();
 
     [Fact]
     public async Task Missing_arguments_are_validation_errors()

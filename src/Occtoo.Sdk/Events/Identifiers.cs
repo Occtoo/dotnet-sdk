@@ -87,10 +87,12 @@ public readonly partial struct SelectionId
     /// <exception cref="ValueObjectValidationException">The value is invalid.</exception>
     public static implicit operator SelectionId(string value) => From(value);
 
-    private static Validation Validate(string input) =>
-        string.IsNullOrWhiteSpace(input)
-            ? Validation.Invalid("A selection id must not be empty.")
-            : Validation.Ok;
+    private static Validation Validate(string input) => input switch
+    {
+        _ when string.IsNullOrWhiteSpace(input) => Validation.Invalid("A selection id must not be empty."),
+        "." or ".." => Validation.Invalid("A selection id must not be a dot segment."),
+        _ => Validation.Ok,
+    };
 }
 
 /// <summary>The id of a destination.</summary>
