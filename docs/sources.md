@@ -238,7 +238,7 @@ ingest.
 
 `GetEntries` is a bounded lookup, not a listing: 1–100 ids per call (checked
 client-side), results in the requested order, missing or deleted ids simply
-absent. A stored value that cannot be represented as its configured type
+absent. To list a source, use [`SearchEntries`](#searching-entries). A stored value that cannot be represented as its configured type
 fails the whole request: the API answers `ConflictError` when *it* cannot
 convert the value, and the SDK returns `DataTypeError` when a value arrives in
 a shape it cannot hold faithfully — a number beyond `decimal`'s range, a list
@@ -246,3 +246,52 @@ item that is not a string. Nothing is dropped or coerced silently.
 
 An entry whose id is `.` or `..` can't be part of a path, so `GetEntry` returns
 a `ValidationError` for it. Read it with `GetEntries`.
+
+## Searching entries
+
+`SearchEntries` (`/v1/sources/{sourceId}/entries/search`, `read:sources`) reads
+every entry of a source, a page at a time, in entry id order. The entries look
+the same as those `GetEntry` returns.
+
+```csharp
+var search = new SourceEntrySearch { Limit = 500 };   // 1 to 500, default 50
+while (true)
+{
+    var page = await client.Sources.SearchEntries("products", search);
+    if (page.IsFailure)
+        return page.Error;
+
+    foreach (var entry in page.Value.Items)
+        Import(entry);
+
+    if (!page.Value.HasMore)
+        break;
+
+    search = search with { After = page.Value.Next };
+}
+```
+
+A page can be shorter than the limit, or empty, and still have more after it,
+so go by `HasMore`, not by the number of items.
+
+`Where` keeps only the entries that match. It takes the same conditions as
+[card entry search](cards.md#searching-card-entries), on the source's own
+properties:
+
+```csharp
+using Occtoo.Cards;
+
+var inStock = new SourceEntrySearch
+{
+    Where = Where.Integer("stock").Gt(0)
+        .And(Where.Text("title").InLanguages("en").Contains("chair")),
+};
+```
+
+- **Localized properties:** name the language with `InLanguages`; there is no default one.
+- **Property ids:** `Where.Text` and its siblings take card property ids: a lowercase letter, then letters and digits. For a source property such as `brand_name`, pass the condition as JSON: `Where.Raw("""{"text":{"property":"brand_name","eq":"Acme"}}""")`.
+- **Not for sources:** segment, relation and lifecycle conditions are a `ValidationError`.
+- **Freshness:** a filter sees indexed values, which can lag an ingest by a moment.
+
+A search changes nothing, so the SDK resends it after a transient failure like
+any read.

@@ -206,6 +206,20 @@ public class ResilienceTests
     }
 
     [Fact]
+    public async Task A_source_entry_search_is_replayed_because_it_changes_nothing()
+    {
+        using var handler = new StubHandler()
+            .Respond(HttpStatusCode.BadGateway, "{}")
+            .Respond(HttpStatusCode.OK, """{ "items": [], "after": null }""");
+        using var client = Client(handler, FastRetries);
+
+        var result = await client.Sources.SearchEntries("products", cancellationToken: TestContext.Current.CancellationToken);
+
+        result.IsSuccess.ShouldBeTrue();
+        handler.RequestCount.ShouldBe(2);
+    }
+
+    [Fact]
     public async Task A_selection_entry_read_by_id_is_replayed_because_it_changes_nothing()
     {
         using var handler = new StubHandler()

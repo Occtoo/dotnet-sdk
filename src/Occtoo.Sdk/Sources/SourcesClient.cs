@@ -1,6 +1,7 @@
 using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
 using Occtoo.Assets;
+using Occtoo.Cards.Internal;
 using Occtoo.Http.Internal;
 using Occtoo.Logging;
 using Occtoo.Sources.Internal;
@@ -473,6 +474,41 @@ public sealed class SourcesClient
                 SourceEntriesJsonContext.Default.StoredEntriesDto, cancellationToken,
                 [new("occtoo.source.id", sourceId.Value), new("occtoo.entry.count", entryIds.Count)])
             .MapResponse(IReadOnlyList<StoredSourceEntry> (dto) => [.. OcctooTransport.Elements(dto.Items, "items").Select(item => item.ToModel())]);
+    }
+
+    /// <summary>The most entries one <see cref="SearchEntries"/> page may hold.</summary>
+    public const int MaxEntriesPerPage = 500;
+
+    /// <summary>
+    /// Reads one page of a source's stored entries, all of them or those a
+    /// condition matches, in entry id order. A page can be shorter than the
+    /// limit, or empty, and still have more after it: follow
+    /// <see cref="Page{T}.Next"/> until it is absent.
+    /// </summary>
+    public Task<Result<Page<StoredSourceEntry>, OcctooError>> SearchEntries(
+        SourceId sourceId,
+        SourceEntrySearch? search = null,
+        CancellationToken cancellationToken = default)
+    {
+        search ??= new SourceEntrySearch();
+        if (search.Limit is < 1 or > MaxEntriesPerPage)
+            return Task.FromResult(Result.Failure<Page<StoredSourceEntry>, OcctooError>(
+                new ValidationError($"Limit must be between 1 and {MaxEntriesPerPage}.")));
+
+        var body = new SearchSourceEntriesDto(
+            search.Where.Map(WhereJson.Element).GetValueOrDefault(),
+            search.Limit,
+            search.After.Map(cursor => cursor.Value).GetValueOrDefault());
+        var request = OcctooTransport.Request(HttpMethod.Post, new Uri($"{SourceUri(sourceId)}/entries/search", UriKind.Relative),
+            body, SourceEntriesJsonContext.Default.SearchSourceEntriesDto);
+
+        // A search changes nothing, so it is safe to resend after a transient failure.
+        request.Options.Set(OcctooResilience.Replayable, true);
+
+        return OcctooTransport.Send(_httpClient, _requestTimeout, request, "search source entries",
+                SourceEntriesJsonContext.Default.StoredEntriesDto, cancellationToken,
+                [new("occtoo.source.id", sourceId.Value), new("occtoo.page.limit", search.Limit)])
+            .MapResponse(dto => Pages.ToPage(dto.Items, dto.After, null, entry => entry.ToModel()));
     }
 
     private static Uri EntryUri(SourceId sourceId, EntryId entryId) =>

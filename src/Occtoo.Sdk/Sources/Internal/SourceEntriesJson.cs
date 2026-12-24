@@ -84,9 +84,19 @@ internal static class StoredValues
 internal sealed record StoredEntriesDto
 {
     public required StoredEntryDto[] Items { get; init; }
+
+    // Only a search has further pages.
+    public string? After { get; init; }
 }
 
-[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, RespectNullableAnnotations = true, UseStringEnumConverter = true)]
+internal sealed record SearchSourceEntriesDto(JsonElement? Where, int Limit, string? After);
+
+[JsonSourceGenerationOptions(
+    JsonSerializerDefaults.Web,
+    RespectNullableAnnotations = true,
+    UseStringEnumConverter = true,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(StoredEntryDto))]
 [JsonSerializable(typeof(StoredEntriesDto))]
+[JsonSerializable(typeof(SearchSourceEntriesDto))]
 internal sealed partial class SourceEntriesJsonContext : JsonSerializerContext;
