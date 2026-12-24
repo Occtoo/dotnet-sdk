@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v0.15.0](https://github.com/Occtoo/dotnet-sdk/compare/d7f42144024463d856490324ccf9ed6a2f99ceec..v0.15.0) - 2026-12-24
+#### Features
+- (**selections**) manage selections, read their entries and type their events (#35) - ([d7f4214](https://github.com/Occtoo/dotnet-sdk/commit/d7f42144024463d856490324ccf9ed6a2f99ceec)) - Ihor Korotenko
+
+- - -
+
 ## [v0.14.1](https://github.com/Occtoo/dotnet-sdk/compare/7ea7fd9ec8de1660bcc1939e2008f5e229255140..v0.14.1) - 2026-12-22
 #### Bug Fixes
 - (**languages**) accept underscore language codes such as en_GB (#34) - ([7ea7fd9](https://github.com/Occtoo/dotnet-sdk/commit/7ea7fd9ec8de1660bcc1939e2008f5e229255140)) - Ihor Korotenko
