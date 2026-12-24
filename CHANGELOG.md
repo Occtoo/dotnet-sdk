@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v0.16.0](https://github.com/Occtoo/dotnet-sdk/compare/f168bf1b88cafe152386d405238b9c35ba67a122..v0.16.0) - 2026-12-24
+#### Features
+- (**sources**) list and filter the entries of a source (#37) - ([f168bf1](https://github.com/Occtoo/dotnet-sdk/commit/f168bf1b88cafe152386d405238b9c35ba67a122)) - Ihor Korotenko
+
+- - -
+
 ## [v0.15.1](https://github.com/Occtoo/dotnet-sdk/compare/67414d2135bda26cc998e97ab64a394e054dfa81..v0.15.1) - 2026-12-24
 #### Bug Fixes
 - (**http**) refuse ids that are a dot segment in request paths (#36) - ([67414d2](https://github.com/Occtoo/dotnet-sdk/commit/67414d2135bda26cc998e97ab64a394e054dfa81)) - Ihor Korotenko
