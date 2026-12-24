@@ -2,6 +2,12 @@
 All notable changes to this project will be documented in this file. See [conventional commits](https://www.conventionalcommits.org/) for commit guidelines.
 
 - - -
+## [v0.15.1](https://github.com/Occtoo/dotnet-sdk/compare/67414d2135bda26cc998e97ab64a394e054dfa81..v0.15.1) - 2026-12-24
+#### Bug Fixes
+- (**http**) refuse ids that are a dot segment in request paths (#36) - ([67414d2](https://github.com/Occtoo/dotnet-sdk/commit/67414d2135bda26cc998e97ab64a394e054dfa81)) - Ihor Korotenko
+
+- - -
+
 ## [v0.15.0](https://github.com/Occtoo/dotnet-sdk/compare/d7f42144024463d856490324ccf9ed6a2f99ceec..v0.15.0) - 2026-12-24
 #### Features
 - (**selections**) manage selections, read their entries and type their events (#35) - ([d7f4214](https://github.com/Occtoo/dotnet-sdk/commit/d7f42144024463d856490324ccf9ed6a2f99ceec)) - Ihor Korotenko
