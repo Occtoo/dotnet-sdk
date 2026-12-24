@@ -270,6 +270,74 @@ public class EventParserTests
     }
 
     [Fact]
+    public void Maps_the_selection_events()
+    {
+        var updated = Parse("""
+            {
+              "id": "c0ffee00-0000-0000-0000-000000000010",
+              "type": "selection.updated",
+              "sequence": "0000000000000013",
+              "source": "/selections/webshopProducts",
+              "subject": "webshopProducts",
+              "data": { "selectionId": "webshopProducts", "revision": 3, "correlationIds": [], "actor": { "id": "user-9" } }
+            }
+            """).ShouldBeOfType<SelectionUpdated>();
+
+        updated.SelectionId.Value.ShouldBe("webshopProducts");
+        updated.Revision.ShouldBe(3);
+        updated.Actor.GetValueOrThrow().ShouldBe("user-9");
+
+        var deleted = Parse("""
+            {
+              "id": "c0ffee00-0000-0000-0000-000000000011",
+              "type": "selection.deleted",
+              "sequence": "0000000000000014",
+              "data": { "selectionId": "webshopProducts" }
+            }
+            """).ShouldBeOfType<SelectionDeleted>();
+
+        deleted.SelectionId.Value.ShouldBe("webshopProducts");
+        deleted.Actor.HasNoValue.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Maps_the_selection_entry_events()
+    {
+        var updated = Parse("""
+            {
+              "id": "c0ffee00-0000-0000-0000-000000000012",
+              "type": "selection_entry.updated",
+              "sequence": "0000000000000015",
+              "source": "/selections/webshopProducts",
+              "subject": "chair-1",
+              "data": {
+                "selectionId": "webshopProducts",
+                "cardDefinitionId": "products",
+                "entryId": "chair-1",
+                "version": 12,
+                "changedProperties": ["parentSku"]
+              }
+            }
+            """).ShouldBeOfType<SelectionEntryUpdated>();
+
+        updated.SelectionId.Value.ShouldBe("webshopProducts");
+        updated.CardDefinitionId.Value.ShouldBe("products");
+        updated.EntryId.Value.ShouldBe("chair-1");
+        updated.Version.ShouldBe(12);
+        updated.ChangedProperties.ShouldHaveSingleItem().Value.ShouldBe("parentSku"); // card property ids keep their case
+        updated.Subject.ShouldBe("chair-1");
+
+        Parse("""
+            {
+              "id": "c0ffee00-0000-0000-0000-000000000013",
+              "type": "selection_entry.removed",
+              "sequence": "0000000000000016",
+              "data": { "selectionId": "webshopProducts", "cardDefinitionId": "products", "entryId": "chair-1", "version": 13, "reason": "segments" }
+            }
+            """).ShouldBeOfType<SelectionEntryRemoved>().Reason.ShouldBe("segments");
+    }
+
+    [Fact]
     public void An_unknown_type_becomes_an_UnknownEvent_with_the_raw_payload()
     {
         var evt = Parse("""

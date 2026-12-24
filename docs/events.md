@@ -27,7 +27,7 @@ Requires a credential with an events scope — see
 
 ## The model: one record per event type
 
-Every documented event type is a sealed record — 36 of them, grouped under eleven
+Every documented event type is a sealed record — 42 of them, grouped under thirteen
 abstract family bases — and the concrete type *is* the event type. Consuming
 events is pattern matching:
 
@@ -160,6 +160,14 @@ These records work with pull, SSE, durable-consumer batches and
 `CloudEvent.Parse` for webhook or queue messages. Only future changes are
 emitted; there is no backfill. Unchanged writes emit no events. Handle retries
 idempotently and avoid recreating a deleted list from delayed value events.
+
+## Selections and their entries
+
+`SelectionCreated`, `SelectionUpdated` and `SelectionDeleted` share the
+`SelectionEvent` family; `SelectionEntryAdded`, `SelectionEntryUpdated` and
+`SelectionEntryRemoved` share `SelectionEntryEvent`. `WithSelection` narrows
+both, and `WithCardDefinition` the entry events. Entry events carry no values:
+[selections.md](selections.md#following-changes) shows how to read them.
 
 ## Cursors and checkpointing
 

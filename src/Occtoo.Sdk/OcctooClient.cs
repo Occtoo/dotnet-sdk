@@ -11,6 +11,7 @@ using Occtoo.ImageConversions;
 using Occtoo.Languages;
 using Occtoo.Logging;
 using Occtoo.ManagedTags;
+using Occtoo.Selections;
 using Occtoo.Sources;
 
 namespace Occtoo;
@@ -111,6 +112,7 @@ public sealed class OcctooClient : IDisposable
         Segments = new SegmentsClient(_httpClient, Options.Timeout);
         RelationDefinitions = new RelationDefinitionsClient(_httpClient, Options.Timeout);
         CardEntries = new CardEntriesClient(_httpClient, Options.Timeout);
+        Selections = new SelectionsClient(_httpClient, Options.Timeout);
         Destinations = new DestinationsClient(_httpClient, Options.Timeout);
         Languages = new LanguagesClient(_httpClient, Options.Timeout);
     }
@@ -164,6 +166,7 @@ public sealed class OcctooClient : IDisposable
         Segments = new SegmentsClient(_httpClient, Options.Timeout);
         RelationDefinitions = new RelationDefinitionsClient(_httpClient, Options.Timeout);
         CardEntries = new CardEntriesClient(_httpClient, Options.Timeout);
+        Selections = new SelectionsClient(_httpClient, Options.Timeout);
         Destinations = new DestinationsClient(_httpClient, Options.Timeout);
         Languages = new LanguagesClient(_httpClient, Options.Timeout);
     }
@@ -268,6 +271,9 @@ public sealed class OcctooClient : IDisposable
 
     /// <summary>Card entry search — the cards of a card definition and their related cards.</summary>
     public CardEntriesClient CardEntries { get; }
+
+    /// <summary>Selections — named descriptions of what to read from a card definition — and their entries.</summary>
+    public SelectionsClient Selections { get; }
 
     /// <summary>Destinations — the APIs that publish cards — with their versions and endpoints.</summary>
     public DestinationsClient Destinations { get; }

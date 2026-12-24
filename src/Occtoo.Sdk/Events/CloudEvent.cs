@@ -9,8 +9,8 @@ namespace Occtoo.Events;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Every documented event type has a sealed record (36 of them, grouped under
-/// eleven abstract family bases such as <see cref="SourceEntryEvent"/> for
+/// Every documented event type has a sealed record (42 of them, grouped under
+/// thirteen abstract family bases such as <see cref="SourceEntryEvent"/> for
 /// coarse matching), and a type this SDK version does not know arrives as
 /// <see cref="UnknownEvent"/> — never silently dropped.
 /// </para>
@@ -127,6 +127,9 @@ public interface IFilterableBySegment;
 
 /// <summary>The event type accepts a <c>segmentDefinitionId</c> filter.</summary>
 public interface IFilterableBySegmentDefinition;
+
+/// <summary>The event type accepts a <c>selectionId</c> filter.</summary>
+public interface IFilterableBySelection;
 
 /// <summary>The event type accepts a <c>destinationId</c> filter.</summary>
 public interface IFilterableByDestination;
