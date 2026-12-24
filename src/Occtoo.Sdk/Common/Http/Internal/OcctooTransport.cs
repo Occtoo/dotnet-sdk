@@ -33,6 +33,13 @@ internal static class OcctooTransport
         CancellationToken cancellationToken,
         HttpCompletionOption completion = HttpCompletionOption.ResponseContentRead)
     {
+        // Entry, property and card ids can be "." or ".." in older sources, and
+        // escaping leaves those as they are. HttpClient would resolve them away
+        // and send the request to another route.
+        if (request.RequestUri is { IsAbsoluteUri: false } uri
+            && uri.OriginalString.Split('?')[0].Split('/').Any(segment => segment is "." or ".."))
+            return new ValidationError("An id in the request path must not be '.' or '..'.");
+
         using var linked = timeout != Timeout.InfiniteTimeSpan
             ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken)
             : null;

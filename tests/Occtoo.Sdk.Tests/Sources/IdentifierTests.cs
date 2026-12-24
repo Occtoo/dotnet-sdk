@@ -24,6 +24,24 @@ public class IdentifierTests
         Should.Throw<ValueObjectValidationException>(() => PropertyId.From(input));
     }
 
+    // A dot segment would be resolved away and send the request to another route.
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    public void A_source_id_is_not_a_dot_segment(string input) =>
+        Should.Throw<ValueObjectValidationException>(() => SourceId.From(input));
+
+    // Older sources can hold these, so they must stay readable. The requests
+    // that would put them in a path refuse them instead.
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    public void Entry_and_property_ids_can_be_dots(string input)
+    {
+        EntryId.From(input).Value.ShouldBe(input);
+        PropertyId.From(input).Value.ShouldBe(input);
+    }
+
     [Fact]
     public void Ids_enforce_the_length_limit()
     {

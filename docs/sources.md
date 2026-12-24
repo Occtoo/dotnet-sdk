@@ -243,3 +243,6 @@ fails the whole request: the API answers `ConflictError` when *it* cannot
 convert the value, and the SDK returns `DataTypeError` when a value arrives in
 a shape it cannot hold faithfully — a number beyond `decimal`'s range, a list
 item that is not a string. Nothing is dropped or coerced silently.
+
+An entry whose id is `.` or `..` can't be part of a path, so `GetEntry` returns
+a `ValidationError` for it. Read it with `GetEntries`.

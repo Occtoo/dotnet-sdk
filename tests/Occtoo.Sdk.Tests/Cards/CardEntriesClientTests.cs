@@ -74,6 +74,21 @@ public class CardEntriesClientTests
         handler.Requests.Single().RequestUri!.AbsolutePath.ShouldBe("/v1/card-definitions/products/entries/chair-1/relations/productVariants/search");
     }
 
+    // A card has the id of its source entry, which can be a dot segment in older sources.
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    public async Task SearchRelated_refuses_a_dot_segment_before_the_request(string id)
+    {
+        using var handler = new StubHandler();
+        using var client = Client(handler);
+
+        var result = await client.CardEntries.SearchRelated("products", id, "productVariants", CardSearch.All(), TestContext.Current.CancellationToken);
+
+        result.Error.ShouldBeOfType<ValidationError>();
+        handler.RequestCount.ShouldBe(0);
+    }
+
     [Fact]
     public void A_page_holds_one_to_a_hundred_entries()
     {

@@ -27,6 +27,16 @@ public class SourceEntryReadTests
         }
         """;
 
+    private const string EntriesWithDotIds = """
+        {
+          "items": [{
+            "id": "..",
+            "properties": [{ "id": ".", "value": "a", "type": "Text", "delimiter": null, "lastUpdated": "2026-09-15T10:00:00Z", "language": null }],
+            "lastUpdated": "2026-09-15T10:00:00Z"
+          }]
+        }
+        """;
+
     private static readonly SourceId Products = SourceId.From("products");
 
     private static OcctooClient Client(StubHandler handler) =>
@@ -63,6 +73,31 @@ public class SourceEntryReadTests
 
         handler.Requests.Single().RequestUri!.AbsoluteUri
             .ShouldBe("https://api.occtoo.com/v1/sources/products/entries/chair-1");
+    }
+
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    public async Task GetEntry_refuses_a_dot_segment_before_the_request(string id)
+    {
+        using var handler = new StubHandler();
+        using var client = Client(handler);
+
+        (await client.Sources.GetEntry(Products, id, TestContext.Current.CancellationToken)).Error.ShouldBeOfType<ValidationError>();
+        handler.RequestCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task GetEntries_reads_entries_and_properties_with_dot_ids()
+    {
+        using var handler = new StubHandler().Respond(HttpStatusCode.OK, EntriesWithDotIds);
+        using var client = Client(handler);
+
+        var entry = (await client.Sources.GetEntries(Products, [".."], TestContext.Current.CancellationToken)).Value.ShouldHaveSingleItem();
+
+        entry.Id.Value.ShouldBe("..");
+        entry.Properties.ShouldHaveSingleItem().Id.Value.ShouldBe(".");
+        handler.Requests.Single().RequestUri!.AbsoluteUri.ShouldBe("https://api.occtoo.com/v1/sources/products/entries?id=..");
     }
 
     [Fact]

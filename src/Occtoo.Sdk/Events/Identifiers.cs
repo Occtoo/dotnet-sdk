@@ -31,10 +31,12 @@ public readonly partial struct CardDefinitionId
     /// <exception cref="ValueObjectValidationException">The value is invalid.</exception>
     public static implicit operator CardDefinitionId(string value) => From(value);
 
-    private static Validation Validate(string input) =>
-        string.IsNullOrWhiteSpace(input)
-            ? Validation.Invalid("A card definition id must not be empty.")
-            : Validation.Ok;
+    private static Validation Validate(string input) => input switch
+    {
+        _ when string.IsNullOrWhiteSpace(input) => Validation.Invalid("A card definition id must not be empty."),
+        "." or ".." => Validation.Invalid("A card definition id must not be a dot segment."),
+        _ => Validation.Ok,
+    };
 }
 
 /// <summary>The id of an individual card.</summary>
@@ -59,10 +61,12 @@ public readonly partial struct SegmentId
     /// <exception cref="ValueObjectValidationException">The value is invalid.</exception>
     public static implicit operator SegmentId(string value) => From(value);
 
-    private static Validation Validate(string input) =>
-        string.IsNullOrWhiteSpace(input)
-            ? Validation.Invalid("A segment id must not be empty.")
-            : Validation.Ok;
+    private static Validation Validate(string input) => input switch
+    {
+        _ when string.IsNullOrWhiteSpace(input) => Validation.Invalid("A segment id must not be empty."),
+        "." or ".." => Validation.Invalid("A segment id must not be a dot segment."),
+        _ => Validation.Ok,
+    };
 }
 
 /// <summary>The id of a segment definition.</summary>
@@ -103,10 +107,12 @@ public readonly partial struct DestinationId
     /// <exception cref="ValueObjectValidationException">The value is invalid.</exception>
     public static implicit operator DestinationId(string value) => From(value);
 
-    private static Validation Validate(string input) =>
-        string.IsNullOrWhiteSpace(input)
-            ? Validation.Invalid("A destination id must not be empty.")
-            : Validation.Ok;
+    private static Validation Validate(string input) => input switch
+    {
+        _ when string.IsNullOrWhiteSpace(input) => Validation.Invalid("A destination id must not be empty."),
+        "." or ".." => Validation.Invalid("A destination id must not be a dot segment."),
+        _ => Validation.Ok,
+    };
 }
 
 /// <summary>The id of a destination API version.</summary>
@@ -131,10 +137,12 @@ public readonly partial struct EndpointId
     /// <exception cref="ValueObjectValidationException">The value is invalid.</exception>
     public static implicit operator EndpointId(string value) => From(value);
 
-    private static Validation Validate(string input) =>
-        string.IsNullOrWhiteSpace(input)
-            ? Validation.Invalid("An endpoint id must not be empty.")
-            : Validation.Ok;
+    private static Validation Validate(string input) => input switch
+    {
+        _ when string.IsNullOrWhiteSpace(input) => Validation.Invalid("An endpoint id must not be empty."),
+        "." or ".." => Validation.Invalid("An endpoint id must not be a dot segment."),
+        _ => Validation.Ok,
+    };
 }
 
 /// <summary>
