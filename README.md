@@ -255,6 +255,7 @@ tokens issued by `https://auth.occtoo.com`.
 | `GET` `PUT` `DELETE` | `/v1/sources/{sourceId}/properties[/{propertyId}]` | List, read, upsert, and delete properties |
 | `GET` | `/v1/sources/{sourceId}/folders[/{folderId}]` | List and read a source's folders |
 | `GET` | `/v1/sources/{sourceId}/entries[/{entryId}]` | Read stored entries — one by id, or up to 100 by ids — typed by the source configuration |
+| `POST` | `/v1/sources/{sourceId}/entries/search` | List or filter a source's stored entries, a page at a time |
 
 Requires the `write:sources` scope. The legacy string-based import
 (`/datasources/{dataSource}/import`) is not wrapped yet.

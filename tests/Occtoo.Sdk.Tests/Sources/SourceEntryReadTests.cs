@@ -1,6 +1,7 @@
 using System.Net;
 using CSharpFunctionalExtensions;
 using Occtoo.Authentication;
+using Occtoo.Cards;
 using Occtoo.Sources;
 using Shouldly;
 using Xunit;
@@ -129,6 +130,57 @@ public class SourceEntryReadTests
             TestContext.Current.CancellationToken);
         tooMany.Error.ShouldBeOfType<ValidationError>();
 
+        handler.RequestCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task SearchEntries_pages_through_the_whole_source()
+    {
+        using var handler = new StubHandler()
+            .Respond(HttpStatusCode.OK, $$"""{ "items": [{{EntryBody}}], "after": "chair-1" }""")
+            .Respond(HttpStatusCode.OK, """{ "items": [], "after": null }""");
+        using var client = Client(handler);
+        var ct = TestContext.Current.CancellationToken;
+
+        var first = (await client.Sources.SearchEntries(Products, cancellationToken: ct)).Value;
+        first.Items.ShouldHaveSingleItem().Id.Value.ShouldBe("chair-1");
+        first.Items[0].Properties[1].Value.ShouldBe(PropertyValue.Integer(7));
+        first.HasMore.ShouldBeTrue();
+
+        var last = (await client.Sources.SearchEntries(Products, new SourceEntrySearch { After = first.Next, Limit = 500 }, ct)).Value;
+        last.Items.ShouldBeEmpty();
+        last.HasMore.ShouldBeFalse();
+
+        handler.Requests.ShouldAllBe(request => request.Method == HttpMethod.Post
+            && request.RequestUri!.AbsoluteUri == "https://api.occtoo.com/v1/sources/products/entries/search");
+        handler.Requests.Select(request => request.Body).ShouldBe(["""{"limit":50}""", """{"limit":500,"after":"chair-1"}"""]);
+    }
+
+    [Fact]
+    public async Task SearchEntries_filters_on_source_properties()
+    {
+        using var handler = new StubHandler().Respond(HttpStatusCode.OK, """{ "items": [], "after": null }""");
+        using var client = Client(handler);
+
+        // Raw takes a property id that could not be a card property id.
+        var where = Where.Integer("stock").Gt(0).And(Where.Raw("""{"text":{"property":"Brand_Name","eq":"Acme"}}"""));
+        await client.Sources.SearchEntries(Products, new SourceEntrySearch { Where = where }, TestContext.Current.CancellationToken);
+
+        handler.Requests.Single().Body.ShouldBe(
+            """{"where":{"and":[{"integer":{"property":"stock","gt":0}},{"text":{"property":"Brand_Name","eq":"Acme"}}]},"limit":50}""");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(501)]
+    public async Task SearchEntries_checks_the_limit_before_the_request(int limit)
+    {
+        using var handler = new StubHandler();
+        using var client = Client(handler);
+
+        var result = await client.Sources.SearchEntries(Products, new SourceEntrySearch { Limit = limit }, TestContext.Current.CancellationToken);
+
+        result.Error.ShouldBeOfType<ValidationError>();
         handler.RequestCount.ShouldBe(0);
     }
 
