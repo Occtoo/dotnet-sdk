@@ -438,4 +438,19 @@ public class SourceManagementTests
 
         handler.RequestCount.ShouldBe(0);
     }
+
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    public async Task Property_requests_refuse_a_dot_segment_before_the_request(string id)
+    {
+        using var handler = new StubHandler();
+        using var client = Client(handler);
+        var ct = TestContext.Current.CancellationToken;
+
+        (await client.Sources.GetProperty(Products, id, ct)).Error.ShouldBeOfType<ValidationError>();
+        (await client.Sources.UpsertProperty(Products, id, new UpsertSourceProperty("Dots"), ct)).Error.ShouldBeOfType<ValidationError>();
+        (await client.Sources.DeleteProperty(Products, id, ct)).Error.ShouldBeOfType<ValidationError>();
+        handler.RequestCount.ShouldBe(0);
+    }
 }

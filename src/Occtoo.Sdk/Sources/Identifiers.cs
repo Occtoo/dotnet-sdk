@@ -30,6 +30,7 @@ public readonly partial struct SourceId
     private static Validation Validate(string input) => input switch
     {
         _ when string.IsNullOrWhiteSpace(input) => Validation.Invalid("A source id must not be empty."),
+        "." or ".." => Validation.Invalid("A source id must not be a dot segment."),
         { Length: > 256 } => Validation.Invalid("A source id must be at most 256 characters."),
         _ => Validation.Ok,
     };
