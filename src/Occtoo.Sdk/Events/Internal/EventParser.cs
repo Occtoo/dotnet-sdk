@@ -1,5 +1,6 @@
 using System.Text.Json;
 using CSharpFunctionalExtensions;
+using Occtoo.Cards;
 using Occtoo.Http.Internal;
 using Occtoo.ManagedTags;
 using Occtoo.Sources;
@@ -106,6 +107,19 @@ internal static partial class EventParser
         "segment.archived" => new SegmentArchived(SegmentIdOf(data), SegmentDefinitionIdOf(data), MaybeCardDefinitionId(data)),
         "segment.restored" => new SegmentRestored(SegmentIdOf(data), SegmentDefinitionIdOf(data), MaybeCardDefinitionId(data)),
         "segment.deleted" => new SegmentDeleted(SegmentIdOf(data), SegmentDefinitionIdOf(data), MaybeCardDefinitionId(data)),
+        "selection.created" => new SelectionCreated(SelectionIdOf(data), LongOf(data, "revision")),
+        "selection.updated" => new SelectionUpdated(SelectionIdOf(data), LongOf(data, "revision")),
+        "selection.deleted" => new SelectionDeleted(SelectionIdOf(data)),
+        "selection_entry.added" => new SelectionEntryAdded(
+            SelectionIdOf(data), CardDefinitionIdOf(data), SelectionEntryIdOf(data), VersionOf(data)),
+        "selection_entry.updated" => new SelectionEntryUpdated(
+            SelectionIdOf(data),
+            CardDefinitionIdOf(data),
+            SelectionEntryIdOf(data),
+            VersionOf(data),
+            [.. Strings(data, "changedProperties").Select(CardPropertyId.Read)]),
+        "selection_entry.removed" => new SelectionEntryRemoved(
+            SelectionIdOf(data), CardDefinitionIdOf(data), SelectionEntryIdOf(data), VersionOf(data), GetString(data, "reason") ?? ""),
         "destination.created" => new DestinationCreated(DestinationIdOf(data)),
         "destination.published" => new DestinationPublished(DestinationIdOf(data)),
         "destination.stopped" => new DestinationStopped(DestinationIdOf(data)),
@@ -177,6 +191,10 @@ internal static partial class EventParser
     private static SegmentDefinitionId SegmentDefinitionIdOf(JsonElement data) =>
         SegmentDefinitionId.From(GetString(data, "segmentDefinitionId") ?? "unknown");
 
+    private static SelectionId SelectionIdOf(JsonElement data) => SelectionId.From(GetString(data, "selectionId") ?? "unknown");
+
+    private static CardId SelectionEntryIdOf(JsonElement data) => CardId.From(GetString(data, "entryId") ?? "unknown");
+
     private static ApiVersionId ApiVersionIdOf(JsonElement data) =>
         ApiVersionId.From(GetString(data, "apiVersionId") ?? "unknown");
 
@@ -199,15 +217,17 @@ internal static partial class EventParser
     private static DestinationId DestinationIdOf(JsonElement data) =>
         DestinationId.From(GetString(data, "destinationId") ?? "unknown");
 
-    private static long VersionOf(JsonElement data)
+    private static long VersionOf(JsonElement data) => LongOf(data, "version");
+
+    private static long LongOf(JsonElement data, string name)
     {
-        if (!data.TryGetProperty("version", out var version))
+        if (!data.TryGetProperty(name, out var value))
             return 0;
 
-        return version.ValueKind switch
+        return value.ValueKind switch
         {
-            JsonValueKind.Number when version.TryGetInt64(out var number) => number,
-            JsonValueKind.String when long.TryParse(version.GetString(), out var parsed) => parsed,
+            JsonValueKind.Number when value.TryGetInt64(out var number) => number,
+            JsonValueKind.String when long.TryParse(value.GetString(), out var parsed) => parsed,
             _ => 0,
         };
     }

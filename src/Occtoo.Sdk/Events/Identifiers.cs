@@ -79,6 +79,22 @@ public readonly partial struct SegmentDefinitionId
             : Validation.Ok;
 }
 
+/// <summary>The id of a selection.</summary>
+[ValueObject<string>(toPrimitiveCasting: CastOperator.Explicit, fromPrimitiveCasting: CastOperator.None)]
+public readonly partial struct SelectionId
+{
+    /// <summary>Converts a string through the same validation as <see cref="From"/>.</summary>
+    /// <exception cref="ValueObjectValidationException">The value is invalid.</exception>
+    public static implicit operator SelectionId(string value) => From(value);
+
+    private static Validation Validate(string input) => input switch
+    {
+        _ when string.IsNullOrWhiteSpace(input) => Validation.Invalid("A selection id must not be empty."),
+        "." or ".." => Validation.Invalid("A selection id must not be a dot segment."),
+        _ => Validation.Ok,
+    };
+}
+
 /// <summary>The id of a destination.</summary>
 [ValueObject<string>(toPrimitiveCasting: CastOperator.Explicit, fromPrimitiveCasting: CastOperator.None)]
 public readonly partial struct DestinationId

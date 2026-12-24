@@ -27,6 +27,9 @@ The official .NET client for [Occtoo](https://www.occtoo.com). One package,
   grants, with the access catalog as the vocabulary.
 - **Managed tags** — controlled vocabularies and their values, plain or
   localized, with parent links for hierarchies.
+- **Selections** — named descriptions of what to read from a card definition,
+  with segments and related cards. Read their entries a page at a time or by
+  id, and follow what enters, changes in or leaves them through events.
 - **Events** — react to changes across your tenant, by pulling pages or
   subscribing to a live stream of [CloudEvents](https://cloudevents.io/), with
   one typed record per event type. Durable consumers track the position for
@@ -181,7 +184,8 @@ for you. Full guides: [docs/authentication.md](docs/authentication.md) ·
 [docs/sources.md](docs/sources.md) · [docs/applications.md](docs/applications.md) ·
 [docs/managed-tags.md](docs/managed-tags.md) · [docs/assets.md](docs/assets.md) ·
 [docs/image-conversions.md](docs/image-conversions.md) · [docs/languages.md](docs/languages.md) ·
-[docs/cards.md](docs/cards.md) · [docs/destinations.md](docs/destinations.md) · [docs/events.md](docs/events.md).
+[docs/cards.md](docs/cards.md) · [docs/destinations.md](docs/destinations.md) ·
+[docs/selections.md](docs/selections.md) · [docs/events.md](docs/events.md).
 
 Runnable samples under [`examples/`](examples), one project per capability:
 
@@ -299,6 +303,17 @@ never pass through Occtoo.
 | `GET` `PUT` `DELETE` | `/v1/managed-tags/{managedTagId}` | Read, replace, and delete a managed tag |
 | `GET` `POST` | `/v1/managed-tags/{managedTagId}/values` | List and create values |
 | `GET` `PUT` `DELETE` | `/v1/managed-tags/{managedTagId}/values/{key}` | Read, replace, and delete a value |
+
+### Selections
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` `POST` | `/v1/selections` | List and create selections |
+| `GET` `PUT` `DELETE` | `/v1/selections/{selectionId}` | Read, replace, and delete a selection |
+| `GET` | `/v1/selections/{selectionId}/entries` | Read the entries in a selection, a page at a time |
+| `POST` | `/v1/selections/{selectionId}/entries/read` | Read up to 500 entries by id |
+
+Reads need `read:destinations`, writes `write:destinations`.
 
 ### Events
 

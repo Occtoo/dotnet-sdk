@@ -70,6 +70,17 @@ public class EventFilterTests
     }
 
     [Fact]
+    public void Filters_selection_events_by_selection_and_card_definition()
+    {
+        EventFilter
+            .OfType<SelectionEvent>(e => e.WithSelection("webshopProducts"))
+            .OrType<SelectionEntryEvent>(e => e.WithSelection("webshopProducts", "feed").WithCardDefinition("products"))
+            .ToString()
+            .ShouldBe(
+                """((type eq "selection.created" or type eq "selection.deleted" or type eq "selection.updated") and selectionId eq "webshopProducts") or ((type eq "selection_entry.added" or type eq "selection_entry.removed" or type eq "selection_entry.updated") and (selectionId eq "webshopProducts" or selectionId eq "feed") and cardDefinitionId eq "products")""");
+    }
+
+    [Fact]
     public void Escapes_quotes_and_backslashes_in_values()
     {
         EventFilter

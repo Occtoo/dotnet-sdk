@@ -159,6 +159,12 @@ public static class EventFilterConditions
         where T : CloudEvent, IFilterableBySegmentDefinition =>
         conditions.With("segmentDefinitionId", [.. segmentDefinitions.Select(id => id.Value)]);
 
+    /// <summary>Matches events for any of the given selections.</summary>
+    public static EventTypeConditions<T> WithSelection<T>(
+        this EventTypeConditions<T> conditions, params IReadOnlyList<SelectionId> selections)
+        where T : CloudEvent, IFilterableBySelection =>
+        conditions.With("selectionId", [.. selections.Select(id => id.Value)]);
+
     /// <summary>Matches events for any of the given destinations.</summary>
     public static EventTypeConditions<T> WithDestination<T>(
         this EventTypeConditions<T> conditions, params IReadOnlyList<DestinationId> destinations)
