@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CSharpFunctionalExtensions;
 using Occtoo.Cards;
+using Occtoo.Cards.Internal;
 using Occtoo.Events;
 using Occtoo.Http.Internal;
 using Occtoo.Sources;
@@ -129,7 +130,22 @@ internal sealed record CreateSelectionDto(string Id, string Name, SelectionConte
 
 internal sealed record UpdateSelectionDto(string Name, SelectionContentDto Content);
 
-internal sealed record ReadSelectionEntriesDto(IReadOnlyList<string> Ids);
+internal sealed record SearchSelectionEntriesDto(
+    JsonElement? Where,
+    string? Language,
+    IReadOnlyList<SortDto> Sort,
+    int Limit,
+    string? After,
+    bool IncludeTotalCount)
+{
+    internal static SearchSelectionEntriesDto From(SelectionEntrySearch search) => new(
+        search.Where.Map(WhereJson.Element).GetValueOrDefault(),
+        search.Language.Map(language => language.Value).GetValueOrDefault(),
+        [.. search.Sort.Select(sort => new SortDto(sort.Property.Value, sort.Direction.ToString(), sort.Mode.Map(mode => mode.ToString()).GetValueOrDefault()))],
+        search.Limit,
+        search.After.Map(cursor => cursor.Value).GetValueOrDefault(),
+        search.IncludeTotal);
+}
 
 internal sealed record SelectionEntryPropertyDto
 {
@@ -137,15 +153,33 @@ internal sealed record SelectionEntryPropertyDto
 
     public JsonElement Value { get; init; }
 
-    public string? Language { get; init; }
+    public IReadOnlyDictionary<string, JsonElement>? Labels { get; init; }
 
     public DateTimeOffset? LastUpdated { get; init; }
 
-    internal SelectionEntryValue ToModel() => new(
+    // A localized property is an object of language to value; its labels are by the same languages.
+    internal IEnumerable<SelectionEntryValue> ToModel() => Value.ValueKind == JsonValueKind.Object
+        ? Value.EnumerateObject().Select(translation => ToModel(
+            translation.Value,
+            LanguageCode.Read(translation.Name),
+            (Labels ?? new Dictionary<string, JsonElement>()).Where(label => label.Key == translation.Name)))
+        : [ToModel(Value, Maybe<LanguageCode>.None, Labels ?? new Dictionary<string, JsonElement>())];
+
+    private SelectionEntryValue ToModel(JsonElement value, Maybe<LanguageCode> language, IEnumerable<KeyValuePair<string, JsonElement>> labels) => new(
         CardPropertyId.Read(Id),
-        StoredValues.Read(Value, Maybe<SourcePropertyType>.None, Id),
+        StoredValues.Read(value, Maybe<SourcePropertyType>.None, Id),
         LastUpdated is { } updated ? updated : Maybe<DateTimeOffset>.None,
-        LanguageCode.Read(Language));
+        language,
+        [.. labels.Select(label => new SelectionEntryLabel(
+            LanguageCode.Read(label.Key),
+            label.Value.ValueKind == JsonValueKind.Array ? [.. label.Value.EnumerateArray().Select(Text)] : [Text(label.Value)]))]);
+
+    private Maybe<string> Text(JsonElement label) => label.ValueKind switch
+    {
+        JsonValueKind.String => label.GetString()!,
+        JsonValueKind.Null => Maybe<string>.None,
+        _ => throw new MalformedResponseException($"Property '{Id}' has a label that is a JSON {label.ValueKind}, not a string."),
+    };
 }
 
 internal sealed record SelectionEntryContentDto
@@ -155,7 +189,7 @@ internal sealed record SelectionEntryContentDto
     public required Dictionary<string, SelectionEntryDto[]> Related { get; init; }
 
     internal SelectionEntryContent ToModel() => new(
-        [.. OcctooTransport.Elements(Properties, "properties").Select(property => property.ToModel())],
+        [.. OcctooTransport.Elements(Properties, "properties").SelectMany(property => property.ToModel())],
         Related.ToDictionary(
             step => step.Key,
             IReadOnlyList<SelectionEntry> (step) => [.. OcctooTransport.Elements(step.Value ?? [], step.Key).Select(entry => entry.ToModel())]));
@@ -165,9 +199,9 @@ internal sealed record SelectionEntryDto
 {
     public required string Id { get; init; }
 
-    public SelectionEntryContentDto? Content { get; init; }
+    public required SelectionEntryContentDto Content { get; init; }
 
-    internal SelectionEntry ToModel() => new(CardId.From(Id), Content?.ToModel() ?? Maybe<SelectionEntryContent>.None);
+    internal SelectionEntry ToModel() => new(CardId.From(Id), Content.ToModel());
 }
 
 internal sealed record SelectionEntriesDto
@@ -180,8 +214,10 @@ internal sealed record SelectionEntriesDto
 
     public string? After { get; init; }
 
+    public long? TotalCount { get; init; }
+
     internal SelectionEntriesResult ToModel() => new(
-        Pages.ToPage(Items, After, null, entry => entry.ToModel()),
+        Pages.ToPage(Items, After, TotalCount, entry => entry.ToModel()),
         Revision,
         TrackedRevision is { } tracked ? tracked : Maybe<int>.None);
 }
@@ -194,6 +230,6 @@ internal sealed record SelectionEntriesDto
 [JsonSerializable(typeof(SelectionPageDto))]
 [JsonSerializable(typeof(CreateSelectionDto))]
 [JsonSerializable(typeof(UpdateSelectionDto))]
-[JsonSerializable(typeof(ReadSelectionEntriesDto))]
+[JsonSerializable(typeof(SearchSelectionEntriesDto))]
 [JsonSerializable(typeof(SelectionEntriesDto))]
 internal sealed partial class SelectionsJsonContext : JsonSerializerContext;

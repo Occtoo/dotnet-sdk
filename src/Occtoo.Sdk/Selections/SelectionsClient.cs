@@ -18,7 +18,7 @@ namespace Occtoo.Selections;
 /// </remarks>
 public sealed class SelectionsClient
 {
-    /// <summary>The most entries one <see cref="ListEntries"/> or <see cref="GetEntries"/> call may read.</summary>
+    /// <summary>The most entries one <see cref="ListEntries"/> or <see cref="SearchEntries"/> page may hold.</summary>
     public const int MaxEntriesPerRead = 500;
 
     private const string Route = "v1/selections";
@@ -126,35 +126,26 @@ public sealed class SelectionsClient
     }
 
     /// <summary>
-    /// Reads up to <see cref="MaxEntriesPerRead"/> entries by id: one item per
-    /// id, in the requested order. An entry that is not in the selection comes
-    /// back without <see cref="SelectionEntry.Content"/>.
+    /// Reads one page of the entries in a selection that match a search, in
+    /// entry id order unless it sorts. An entry that is not in the selection
+    /// is left out.
     /// </summary>
-    public Task<Result<SelectionEntriesResult, OcctooError>> GetEntries(
+    public Task<Result<SelectionEntriesResult, OcctooError>> SearchEntries(
         SelectionId selectionId,
-        IReadOnlyList<CardId> entryIds,
+        SelectionEntrySearch search,
         CancellationToken cancellationToken = default)
     {
-        if (entryIds is null or { Count: 0 })
-        {
-            return Task.FromResult(Result.Failure<SelectionEntriesResult, OcctooError>(
-                new ValidationError("At least one entry id is required.")));
-        }
+        if (search is null)
+            return Task.FromResult(Result.Failure<SelectionEntriesResult, OcctooError>(new ValidationError("A search is required.")));
 
-        if (entryIds.Count > MaxEntriesPerRead)
-        {
-            return Task.FromResult(Result.Failure<SelectionEntriesResult, OcctooError>(
-                new ValidationError($"At most {MaxEntriesPerRead} entry ids can be read per request.")));
-        }
+        var request = OcctooTransport.Request(HttpMethod.Post, new Uri($"{SelectionUri(selectionId)}/entries/search", UriKind.Relative),
+            SearchSelectionEntriesDto.From(search), SelectionsJsonContext.Default.SearchSelectionEntriesDto);
 
-        var request = OcctooTransport.Request(HttpMethod.Post, new Uri($"{SelectionUri(selectionId)}/entries/read", UriKind.Relative),
-            new ReadSelectionEntriesDto([.. entryIds.Select(id => id.Value)]), SelectionsJsonContext.Default.ReadSelectionEntriesDto);
-
-        // A read changes nothing, so it is safe to resend after a transient failure.
+        // A search changes nothing, so it is safe to resend after a transient failure.
         request.Options.Set(OcctooResilience.Replayable, true);
 
-        return SendEntries(request, "get selection entries",
-            [Tag(selectionId), new("occtoo.entry.count", entryIds.Count)], cancellationToken);
+        return SendEntries(request, "search selection entries",
+            [Tag(selectionId), new("occtoo.page.limit", search.Limit)], cancellationToken);
     }
 
     private Task<Result<Selection, OcctooError>> Send(

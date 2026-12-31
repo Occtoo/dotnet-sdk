@@ -80,15 +80,35 @@ while (true)
 A page can be shorter than the limit, or empty, and still have more after it,
 so go by `HasMore`, not by the number of items.
 
-`GetEntries` reads up to 500 entries by id. It returns one item per id, in the
-requested order; an entry that is not in the selection has no `Content`. It
-changes nothing, so the SDK resends it after a transient failure like any read.
+`SearchEntries` filters, sorts and counts. It works like
+[card entry search](cards.md#searching-card-entries), on `id` and the
+properties the selection reads of its main card:
 
 ```csharp
-var read = await client.Selections.GetEntries("webshopProducts", ["chair-1", "table-2"]);
+var read = await client.Selections.SearchEntries("webshopProducts",
+    SelectionEntrySearch.Matching(Where.Integer("stock").Gt(0), LanguageCode.From("en"))
+        .OrderBy("title")
+        .WithTotal()
+        .Take(100));   // 1 to 500, default 50
 ```
 
+To read entries by id, filter on `id`. An entry that is not in the selection
+is left out, and without a sort the entries come in id order:
+
+```csharp
+var changed = await client.Selections.SearchEntries("webshopProducts",
+    SelectionEntrySearch.Matching(Where.Text("id").In("chair-1", "table-2")).Take(500));
+```
+
+- **Paging:** `ContinueAfter(page.Next)` reads the next page of the same search.
+- **Freshness:** a filter on ids alone, without a sort, is never older than an event about one of those entries. Any other search can be a few seconds behind.
+- **Not here:** segment, relation and lifecycle conditions are a `ValidationError`.
+- **Retries:** a search changes nothing, so the SDK resends it after a transient failure like any read.
+
+What both reads return:
+
 - **Values:** `Content.Values` holds the same `PropertyValue` union as other reads, one value per language for a localized property. Occtoo sends no property type here, so every number is a `DecimalValue` and a timestamp is ISO 8601 text.
+- **Managed tags:** a tag linked by key gives its key. `Labels` holds its text, one item per language with one text per tag. A localized value has labels only in its own language.
 - **Related entries:** `Content.Related["brand"]` holds the entries of the step with that name, in its order.
 - **Failures:** an unknown selection is a `NotFoundError`. A response over 8 MiB is a `ValidationError`: take fewer entries. A credential without the scope, or one that an access policy restricts, is a `ForbiddenError`.
 
@@ -112,8 +132,8 @@ var filter = EventFilter
     .OrType<SelectionEntryEvent>(e => e.WithSelection("webshopProducts"));
 ```
 
-Entry events carry no values: read them with `GetEntries`. `Version` rises per
-selection and entry, and gaps are normal.
+Entry events carry no values: read them with `SearchEntries`, filtered on the
+entry ids. `Version` rises per selection and entry, and gaps are normal.
 
 To start, subscribe first, then read all entries. When `TrackedRevision`
 equals `Revision` on the first page, every change after that call gives an
