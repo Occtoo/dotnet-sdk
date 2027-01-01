@@ -5,6 +5,7 @@ using Occtoo.Assets;
 using Occtoo.Authentication;
 using Occtoo.DependencyInjection;
 using Occtoo.Events;
+using Occtoo.Selections;
 using Occtoo.Sources;
 using Shouldly;
 using Xunit;
@@ -220,14 +221,14 @@ public class ResilienceTests
     }
 
     [Fact]
-    public async Task A_selection_entry_read_by_id_is_replayed_because_it_changes_nothing()
+    public async Task A_selection_entry_search_is_replayed_because_it_changes_nothing()
     {
         using var handler = new StubHandler()
             .Respond(HttpStatusCode.BadGateway, "{}")
             .Respond(HttpStatusCode.OK, """{ "revision": 1, "trackedRevision": 1, "items": [], "after": null }""");
         using var client = Client(handler, FastRetries);
 
-        var result = await client.Selections.GetEntries("webshopProducts", ["chair-1"], TestContext.Current.CancellationToken);
+        var result = await client.Selections.SearchEntries("webshopProducts", SelectionEntrySearch.All(), TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
         handler.RequestCount.ShouldBe(2);

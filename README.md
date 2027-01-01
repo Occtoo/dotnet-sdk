@@ -312,7 +312,7 @@ never pass through Occtoo.
 | `GET` `POST` | `/v1/selections` | List and create selections |
 | `GET` `PUT` `DELETE` | `/v1/selections/{selectionId}` | Read, replace, and delete a selection |
 | `GET` | `/v1/selections/{selectionId}/entries` | Read the entries in a selection, a page at a time |
-| `POST` | `/v1/selections/{selectionId}/entries/read` | Read up to 500 entries by id |
+| `POST` | `/v1/selections/{selectionId}/entries/search` | Filter, sort and count the entries in a selection |
 
 Reads need `read:destinations`, writes `write:destinations`.
 

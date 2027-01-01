@@ -19,7 +19,7 @@ public sealed record SelectionDeleted(SelectionId SelectionId) : SelectionEvent(
 
 /// <summary>
 /// Any <c>selection_entry.*</c> event. It carries no values: read them with
-/// <see cref="Selections.SelectionsClient.GetEntries"/>. <c>Version</c> rises
+/// <see cref="Selections.SelectionsClient.SearchEntries"/>. <c>Version</c> rises
 /// per selection and entry; gaps are normal.
 /// </summary>
 public abstract record SelectionEntryEvent(
